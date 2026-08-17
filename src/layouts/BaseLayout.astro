@@ -48,6 +48,17 @@ const organizationSchema = {
   '@id': 'https://ori-lang.com/#organization',
   name: 'OriLang',
   url: 'https://ori-lang.com',
+  parentOrganization: {
+    '@type': 'Organization',
+    name: 'Elucidsoft',
+    url: 'https://elucidsoft.com',
+    '@id': 'https://elucidsoft.com/#organization',
+  },
+  founder: {
+    '@type': 'Person',
+    name: 'Eric Malamisura',
+    url: 'https://ericmalamisura.com',
+  },
   logo: {
     '@type': 'ImageObject',
     url: 'https://ori-lang.com/logo.png',
@@ -57,6 +68,7 @@ const organizationSchema = {
   sameAs: [
     'https://github.com/upstat-io/ori-lang',
     'https://github.com/upstat-io/ori-lang/discussions',
+    'https://elucidsoft.com',
   ],
   contactPoint: {
     '@type': 'ContactPoint',
@@ -100,7 +112,22 @@ const softwareSchema = {
   downloadUrl: 'https://github.com/upstat-io/ori-lang/releases',
   softwareVersion: buildVersion,
   releaseNotes: 'https://ori-lang.com/changelog',
-  author: { '@id': 'https://ori-lang.com/#organization' },
+  author: {
+    '@type': 'Person',
+    name: 'Eric Malamisura',
+    url: 'https://ericmalamisura.com',
+  },
+  creator: {
+    '@type': 'Person',
+    name: 'Eric Malamisura',
+    url: 'https://ericmalamisura.com',
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'Elucidsoft',
+    url: 'https://elucidsoft.com',
+    '@id': 'https://elucidsoft.com/#organization',
+  },
   offers: {
     '@type': 'Offer',
     price: '0',

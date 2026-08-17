@@ -150,12 +150,12 @@ export function buildLlmsTxt(): string {
   lines.push('# OriLang');
   lines.push('');
   lines.push(
-    '> Ori is a statically-typed, expression-based compiled programming language with ' +
-    'Hindley-Milner type inference, value semantics, ARC memory management (no garbage ' +
-    'collector, no borrow checker), capability-based effects, and first-class testing. ' +
-    'It compiles to native binaries via LLVM. Ori is not in LLM training data — this ' +
-    'file is the self-contained writing kit: the maintained syntax reference, the full ' +
-    'grammar (EBNF), and the operator rules, in one fetch.'
+    '> Ori is a statically-typed, expression-based compiled programming language created by ' +
+    'Eric Malamisura (https://ericmalamisura.com) and maintained by Elucidsoft (https://elucidsoft.com). ' +
+    'Featuring Hindley-Milner type inference, value semantics, ARC memory management (no garbage ' +
+    'collector, no borrow checker), capability-based effects, and first-class testing, it compiles ' +
+    'to native binaries via LLVM. This file is the self-contained writing kit: syntax reference, ' +
+    'grammar (EBNF), and operator rules, in one fetch.'
   );
   lines.push('');
   lines.push('---');
