@@ -1,0 +1,723 @@
+---
+import Builds from "../components/Builds.astro";
+import Code from "../components/Code.astro";
+import Contents from "../components/Contents.astro";
+import Pairs from "../components/Pairs.astro";
+import Pointed from "../components/Pointed.astro";
+import Savings from "../components/Savings.astro";
+import Small from "../components/Small.astro";
+import State from "../components/State.astro";
+import Until from "../components/Until.astro";
+import { inDebug, inRelease, type Pair, pair, withoutBorrows } from "../data/against.ts";
+import { MODES, NAMES, OURS, RELEASE, THEIRS } from "../data/builds.ts";
+import { aims, type Build, empty, type Figure, lasting, shared, speed, told } from "../data/data.ts";
+import { GRAPH, ofLarge, ofSmall, partsOfLarge, partsOfSmall, share } from "../data/gains.ts";
+import Page from "../layouts/Page.astro";
+import { SOURCE } from "../places.ts";
+import { capital, count, day, digits, part, ratio, time, times, withCode } from "../words.ts";
+
+/** The parts of this page, by which somebody can point to them. */
+const PARTS = [
+  { id: "small", title: "Every small program" },
+  { id: "large", title: "A large program" },
+  { id: "saved", title: "Where the time is saved" },
+  { id: "caveats", title: "Caveats" },
+  { id: "not-compared", title: "What wasn’t compared" },
+  { id: "figures", title: "All figures" },
+  { id: "method", title: "How it was measured" },
+] as const;
+const TITLES = Object.fromEntries(PARTS.map(({ id, title }) => [id, title])) as Record<(typeof PARTS)[number]["id"], string>;
+
+const { small, large, machine } = speed;
+const [clean, start, changedOne] = ["compile.clean.clock", "compile.start.clock", "compile.changed.clock"];
+/** A clean build, and what rustc would take for one without the step that Ori does not do yet. */
+const building = inDebug(small.figures[clean]!);
+const fraction = part(Number(building.times));
+const [without, withoutForLarge] = [withoutBorrows(small), withoutBorrows(large)];
+const [changed, running] = [changedOne, "run.clock"].map((id) => large.figures[id]!) as [Figure, Figure];
+const lengths = small.programs.map(({ lines }) => lines);
+const [least, most] = [Math.min(...lengths), Math.max(...lengths)];
+
+/** Where the time goes, and in which steps Ori saves the most of it. */
+const names: [string, string] = [NAMES[OURS], NAMES[THEIRS]];
+const byGraph = [partsOfLarge, partsOfSmall].map((parts) => share(parts, GRAPH));
+const gained = ({ whole }: typeof ofLarge) => time(whole.values[1] - whole.values[0]);
+const starting = small.figures[start]!.middle[THEIRS] - small.figures[start]!.middle[OURS];
+const theirLinking = ofSmall.rows.find(({ title }) => title === "linking")!.says[1];
+const typing = ofLarge.rows.find(({ title }) => title === "type checking")!.says;
+
+const [slower, why] = told("In one known case,").split(/(?<=\.) (.*)/s) as [string, string];
+
+/** What the run says of a figure can be put in fewer words where only compilers are compared that exit, and the method stands below. */
+const HOW = new Map([
+  [changedOne, "One constant in one function has changed since the last build. rustc still has the cache from that build (`-C incremental`)."],
+  [clean, "From the start of the compiler to its end, including linking."],
+  ["compile.clean.processor", "What all cores together spent on the compiler and the linker, including time in the kernel."],
+  ["compile.clean.memory", "Of the compiler or of the linker, whichever was higher."],
+  ["program.size", ""],
+]);
+type Row = readonly [name: string, of: typeof small | typeof large];
+const BOTH: readonly Row[] = [["Small", small], ["Large", large]];
+/** A compiler starts in the same way for every program. */
+const ONLY = new Map<string, readonly Row[]>([[start, [["Any", small]]]]);
+/** What the programs do that both compilers have built for a release: the small ones go by those that are not over too soon. */
+const { at_least_ms: atLeast, programs: counted } = small.figures["run.clock"]!.goes_by!;
+const [debug] = MODES;
+const lagging = lasting.filter((clock) => clock[debug.ours] > clock[debug.theirs]).length;
+const [ofLargeOne, ofSmallOnes] = [large, small].map(({ figures }) => inRelease(figures["run.clock"]!)) as [Pair, Pair];
+const file = inRelease(large.figures["program.size"]!, "bytes");
+/** The one that loses the most by Ori. */
+const last = lasting.reduce((one, other) => (one["ori-release"] / one[RELEASE] > other["ori-release"] / other[RELEASE] ? one : other));
+const slowest = pair(last["ori-release"], last[RELEASE]);
+if (![ofLargeOne, ofSmallOnes, file, slowest].every(({ isOurs }) => isOurs)) throw new Error("something is no longer slower or larger with Ori, so the caveats must not say so");
+const metrics = speed.metrics.map(({ id, title, unit, how }) => ({
+  id,
+  title,
+  how: HOW.get(id) ?? how,
+  rows: (ONLY.get(id) ?? BOTH).map(([name, { figures }]) => ({ name, pairs: [inDebug(figures[id]!, unit), inRelease(figures[id]!, unit)] })),
+}));
+
+/** A build for a release takes rustc so long because it optimizes, and Ori does not. So a factor there would compare two different things. */
+const isFair = (id: string, nth: number): boolean => nth === 0 || !id.startsWith("compile.");
+
+const apart = ({ spread }: typeof small | typeof large, build: Build) => `${digits(100 * spread[build])}%`;
+const threads = large.threads;
+---
+
+<Page
+  title="How fast Ori is"
+  description="Build times, memory use and the speed of the compiled programs, measured for Ori and rustc on the same machine, with all the caveats."
+  card={{ name: "speed", shows: "How fast Ori is: every small program as a line from its build time with Ori to that with rustc, in debug mode. It is an experimental project without a standard library and without borrow checking, only for x86-64 Linux." }}
+>
+  <section class="band head">
+    <Pointed
+      lines={[
+        { text: "Small programs build", words: ["Small programs"] },
+        { text: `in ${fraction} of the time`, words: [fraction] },
+      ]}
+    >
+      <Fragment slot="Small programs">
+        <State><a href="/examples/">What works</a></State>
+        <p>
+          These {small.programs.length} programs are tiny. Each has {count(least)} to {count(most)} lines, including a shared module of
+          about {shared} lines for printing and arithmetic.
+        </p>
+      </Fragment>
+      <Fragment slot={fraction}>
+        <p class="lead">
+          In debug mode, a clean build takes {building.ours} with Ori and {building.theirs} with rustc. Both times are medians.
+        </p>
+        <p>
+          <Until version="0.3.0">Ori does less than rustc: above all, it <a href="/examples/#borrows">doesn’t check borrows</a> yet.</Until> Without that
+          step, rustc would take {without.theirs} for these programs, still {without.times} times as long as Ori, and {withoutForLarge.theirs} for the
+          program with {count(large.lines)} lines, still {withoutForLarge.times} times as long.
+        </p>
+      </Fragment>
+    </Pointed>
+    <div class="charts rows">
+      <Builds level="h2" title={`A small program (median of ${small.programs.length})`} figure={small.figures[clean]!} />
+      <Builds level="h2" title={`A program with ${count(large.lines)} lines`} figure={large.figures[clean]!} processor={large.figures["compile.clean.processor"]!} />
+    </div>
+    <p class="soft">
+      Measured on {day(speed.at)}, on a laptop with {machine.cores} cores (<span class="whole">{machine.cpu}</span>) and {Math.round(machine.memory / 1e9)}&nbsp;GB of
+      memory. Ori’s front end comes from rustc {speed.rustc}, so Ori {speed.version} is compared with the official build of that version. There
+      are newer versions of Rust.
+    </p>
+    <Contents parts={PARTS} />
+  </section>
+
+  <section class="band" id="small">
+    <h2>{TITLES.small}</h2>
+    <p class="under">
+      Each line is one program. It starts at the build time with Ori and ends at the longer one with rustc, both in debug mode. The scale is
+      logarithmic, so a longer line means a larger factor. The separate dots are rustc in release mode, where it also optimizes the
+      code. <Until version="0.2.0">Ori can’t do that yet.</Until>
+    </p>
+    <Small />
+    <dl class="facts later">
+      <div>
+        <dt>What they are</dt>
+        <dd>
+          We wrote these programs for this comparison, using only what Ori can compile. Each one solves one of the tasks
+          on <a href="https://rosettacode.org">Rosetta Code</a> whose names start with A to E, and prints the same output whether Ori or rustc
+          compiled it. We chose these letters before we measured anything. <a href={`${SOURCE}/benchmarks/own`}>Read the programs</a>
+        </dd>
+      </div>
+      <div>
+        <dt>The minimum cost of a build</dt>
+        <dd>
+          One of the programs does nothing. In debug mode, building its {count(empty.lines)} lines takes {time(empty.figures[clean]![OURS])} with
+          Ori and {time(empty.figures[clean]![THEIRS])} with rustc. So most of a small build goes into what every build needs.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band" id="large">
+    <h2>{TITLES.large}</h2>
+    <div class="charts rows">
+      <Builds title="Building after a small change" figure={changed}>
+        <Until version="0.14.0">Ori rebuilds everything, while rustc reuses most of its last build.</Until>
+      </Builds>
+      <Builds title="Running the program" figure={running} isProgram />
+      <Builds title="Memory for a clean build" figure={large.figures["compile.clean.memory"]!} unit="bytes" />
+    </div>
+    <dl class="facts later">
+      <div>
+        <dt>What it is</dt>
+        <dd>
+          A script repeated the small programs, with different constants in each copy, until there were {count(large.lines)} lines. At run
+          time, the large program calls only the first copy of each, and skips those that are slow or that exit the process.
+        </dd>
+      </div>
+      {
+        aims.so_far && (
+          <div id="prototype">
+            <dt>Rebuilding only what has changed</dt>
+            <dd>
+              <Fragment set:html={withCode(aims.so_far)} />{" "}
+              <a href="/how-it-works/#stay">How to start it, and how it works</a>
+            </dd>
+          </div>
+        )
+      }
+    </dl>
+  </section>
+
+  <section class="band" id="saved">
+    <h2>{TITLES.saved}</h2>
+    <p class="under">
+      For small programs, {partsOfSmall[0]!.title} accounts for the largest share of the savings. For the large one, it
+      is {partsOfLarge[0]!.title}. Generating code from the graph accounts for {byGraph[1]} of the time saved on a small program and for {byGraph[0]} on the
+      large one. All of this is about clean builds in debug mode.
+    </p>
+    <div class="gains rows">
+      <div>
+        <h3>A small program builds {gained(ofSmall)} faster</h3>
+        <Savings parts={partsOfSmall} />
+        <p class="soft small">
+          Ori writes the executable itself, while rustc runs a linker. “Everything else” includes starting the compiler, which saves {time(starting)}.
+          Ori checks programs this small on one thread, so the savings in type checking probably come from the shortcut described below. All of
+          these times are medians, so they add up only roughly.
+        </p>
+      </div>
+      <div>
+        <h3>The large program builds {gained(ofLarge)} faster</h3>
+        <Savings parts={partsOfLarge} />
+        <p class="soft small">
+          <strong>Type checking is {times(ratio(typing[1], typing[0]))} times as fast here as with rustc: {typing[0]} instead of {typing[1]}. Don’t expect that for all code.</strong> For operators
+          on plain numbers, Ori has a shortcut that skips traits, and this program is full of such operators. <Until version="0.2.0">Once Ori
+          supports generics, code that uses them will go through the same steps as in rustc.</Until> Ori also checks types on several threads. We haven’t measured how much the shortcut and the threads each save.
+        </p>
+      </div>
+    </div>
+    <details class="every">
+      <summary>Every step with its times</summary>
+      <div class="both rows">
+        <div>
+          <h3>A small program</h3>
+          <Pairs names={names} {...ofSmall} />
+        </div>
+        <div>
+          <h3>The large program</h3>
+          <Pairs names={names} {...ofLarge} />
+        </div>
+      </div>
+      <dl class="facts later">
+        <div>
+          <dt>What takes the same time in both</dt>
+          <dd>
+            <Until version="0.2.0">
+              Reading the source, expanding macros and resolving names. Ori does that largely with rustc’s own code.
+            </Until>
+          </dd>
+        </div>
+        <div>
+          <dt>Everything else</dt>
+          <dd>
+            What is left of the total. For the large program, Ori spends most of it on lowering the syntax tree to HIR, rustc’s simplified form of it, and some on freeing the memory
+            at the end.
+          </dd>
+        </div>
+      </dl>
+    </details>
+  </section>
+
+  <section class="band" id="caveats">
+    <h2>{TITLES.caveats}</h2>
+    <dl class="facts">
+      <div>
+        <dt>Ori does less</dt>
+        <dd>
+          <Until version="0.2.0">
+            It doesn’t check borrows, emits no unwind tables and no panic messages, writes no debug info, and skips a few lints. So rustc was
+            measured without debug info as well.
+          </Until>
+        </dd>
+      </div>
+      <div>
+        <dt>Ori uses more cores</dt>
+        <dd>
+          For the large program, it runs everything from type checking to code generation on several threads. By default, rustc uses several
+          threads only to generate code.
+          {
+            threads[OURS] > 0 && threads[THEIRS] > 0 && (
+              <>
+                {" "}
+                Ori ran up to {threads[OURS]} threads at once. rustc ran up to {threads[THEIRS]} in debug mode and up to {threads[RELEASE]} in release
+                mode.
+              </>
+            )
+          }{" "}
+          If your cores are busy, you will gain less.
+        </dd>
+      </div>
+      <div>
+        <dt>Compiled programs run slower</dt>
+        <dd>
+          <Until version="0.2.0">Ori doesn’t optimize yet.</Until> In release mode, the large program
+          takes {ofLargeOne.theirs} to run with rustc and {ofLargeOne.ours} with Ori, {ofLargeOne.times} times as long. The small ones
+          take {ofSmallOnes.theirs} with rustc and {ofSmallOnes.ours} with Ori, {ofSmallOnes.times} times as long (medians of the {counted} that run for
+          at least {atLeast}&nbsp;ms with Ori). Also in release mode, the worst of them takes {slowest.theirs} with rustc
+          and {slowest.ours} with Ori, {slowest.times} times as long, and the file of the large program is {file.theirs} with rustc and {file.ours} with
+          Ori, {file.times} times as large.
+        </dd>
+      </div>
+      <div>
+        <dt><Until version="0.2.0">{slower.slice(0, -1)}</Until></dt>
+        <dd set:html={capital(withCode(why))} />
+      </div>
+      <div>
+        <dt>The programs were written for Ori</dt>
+        <dd>
+          <Until version="0.2.0">Once Ori supports structs and generics, code that is full of them will give
+          different figures, above all for <a href="#saved">type checking</a>.</Until>
+        </dd>
+      </div>
+      <div>
+        <dt>Only one machine</dt>
+        <dd>Your times will differ.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band" id="not-compared">
+    <h2>{TITLES["not-compared"]}</h2>
+    <dl class="facts">
+      <div>
+        <dt>Other linkers</dt>
+        <dd>
+          rustc linked with <code>cc</code> and the LLD that comes with rustc. mold or wild may be faster, and neither was measured. rustc
+          would still start <code>cc</code> first, which is part of the {theirLinking}.
+        </dd>
+      </div>
+      <div>
+        <dt>rustc with Cranelift</dt>
+        <dd>
+          We haven’t measured this yet, but will add it to the benchmarks. Cranelift is a second code generator for rustc, available on nightly
+          and made for fast debug builds. It would probably narrow the gap in code generation, which accounts for {byGraph[1]} of the
+          time saved on a small program and {byGraph[0]} on the large one.
+        </dd>
+      </div>
+      <div>
+        <dt>rustc’s parallel front end</dt>
+        <dd>
+          We will add this to the benchmarks, too. On nightly, with <code>-Z unstable-options</code> and{" "}
+          <code>--jobs-frontend</code>, rustc checks types on several threads, as Ori does. That would probably narrow the gap in type checking, which
+          accounts for {share(partsOfLarge, "type checking")} of the time saved on the large program.
+        </dd>
+      </div>
+      <div>
+        <dt>Programs that Ori can’t compile yet</dt>
+        <dd>
+          We only have programs for {small.programs.length} of the {speed.tasks} tasks whose names start with A to E. <a href="/examples/">What the others need</a>
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band" id="figures">
+    <h2>{TITLES.figures}</h2>
+    <p class="under">
+      “Small” is the median of {small.programs.length} programs, and “large” is the program with {count(large.lines)} lines. “{building.times} times”
+      beside a figure means {building.times} times the other compiler’s figure in the same mode. <Until version="0.2.0">Builds in release mode
+      have no such factor, because rustc optimizes the code there and Ori doesn’t yet.</Until>
+    </p>
+    <table class="all">
+      <colgroup><col /></colgroup>
+      {MODES.map(() => <colgroup><col /><col /></colgroup>)}
+      <thead>
+        <tr>
+          <td></td>
+          {MODES.map(({ mode }, nth) => (
+            <th scope="colgroup" colspan="2">
+              {mode}
+              {nth === 1 && <span class="soft"><Until version="0.2.0">(Ori doesn’t optimize yet)</Until></span>}
+            </th>
+          ))}
+        </tr>
+        <tr>
+          <td></td>
+          {MODES.map(() => <><th scope="col" class="ours">Ori</th><th scope="col">rustc</th></>)}
+        </tr>
+      </thead>
+      {
+        metrics.map(({ id, title, how, rows }) => (
+          <tbody>
+            <tr class="metric">
+              <th scope="rowgroup" colspan="5">
+                <div>
+                  <strong>{title}</strong>
+                  {how && <span class="soft" set:html={withCode(how)} />}
+                  {id === "run.clock" && (
+                    <span class="soft">
+                      Here, “small” includes only the {counted} programs that run for at least {atLeast}&nbsp;ms with Ori. The others finish too soon to
+                      say much about the code. In {debug.mode.toLowerCase()}, {lagging} of the {counted} run slower than with rustc.
+                    </span>
+                  )}
+                </div>
+              </th>
+            </tr>
+            {rows.map(({ name, pairs }) => (
+              <tr>
+                <th scope="row">{name}</th>
+                {pairs.map(({ ours, theirs, times, isOurs }, nth) => (
+                  <>
+                    <td class="ours">{ours} {isOurs && isFair(id, nth) && <span class="soft">{times} times</span>}</td>
+                    <td>{theirs} {!isOurs && isFair(id, nth) && <span class="soft">{times} times</span>}</td>
+                  </>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        ))
+      }
+    </table>
+  </section>
+
+  <section class="band" id="method">
+    <h2>{TITLES.method}</h2>
+    <dl class="facts">
+      <div>
+        <dt>Rounds</dt>
+        <dd>
+          Each program was built with each compiler in turn, and the result was run, in {small.rounds} rounds for the small programs
+          and {large.rounds} for the large one. We used each program’s median.
+        </dd>
+      </div>
+      <div id="steps">
+        <dt>How the steps were timed</dt>
+        <dd>
+          Both compilers timed them, with <code>-Z time-passes</code>. That slows a build down, so each round had an extra build just for this, and
+          its total wasn’t used. All times are wall-clock times, however many threads work on a step.
+          {
+            large.llvm[THEIRS] > 0 && (
+              <>
+                LLVM runs in parallel with other steps, for {time(large.llvm[THEIRS])} with the large program. Only the time that rustc waits for it
+                counts, as part of code generation.
+              </>
+            )
+          }{" "}
+          The factors {without.times} and {withoutForLarge.times} at the top of this page are calculated: rustc’s total minus the
+          step “borrow checking”, divided by Ori’s total.
+        </dd>
+      </div>
+      <div>
+        <dt>Spread</dt>
+        <dd>
+          In debug mode, the fastest and the slowest clean build of a typical small program were {apart(small, OURS)} apart with Ori
+          and {apart(small, THEIRS)} with rustc. For the large program, the spread was {apart(large, OURS)} and {apart(large, THEIRS)}. While the benchmarks
+          ran, other processes used {digits(100 * machine.busy)}% of the CPU.
+        </dd>
+      </div>
+      <div id="plain-build">
+        <dt>Which build of Ori was measured</dt>
+        <dd>
+          It was built with profile-guided optimization (PGO), as the downloads and rustc’s official builds
+          are. <a href="/try/#source">You can do that, too.</a> <code>cargo build --release</code> alone makes a plain build.{" "}
+          <Fragment set:html={withCode(told("The plain build takes"))} />
+        </dd>
+      </div>
+      <div>
+        <dt>How the compilers were called</dt>
+        <dd class="flow">
+          <p>
+            <Until version="0.3.0">Directly, because Cargo can’t use Ori yet.</Until> The options were those of <code>cargo build</code>{" "}
+            and <code>cargo build --release</code><Until version="0.2.0">, except for two.
+            Panics abort, because Ori can’t unwind yet. And in debug mode, rustc wrote no debug info, because Ori can’t write any yet</Until>.
+          </p>
+          <p>
+            Both compilers got <code>--edition 2024</code>. A clean build kept no incremental cache, although <code>cargo build</code> keeps one by
+            default.
+          </p>
+        </dd>
+      </div>
+      <div>
+        <dt>Check it yourself</dt>
+        <dd>
+          <a href="/speed.json">speed.json</a> has every figure in the table above, for each small program as well, and every step of a clean
+          build. The <a href={`${SOURCE}/benchmarks`}>benchmarks</a> are in the repository.
+        </dd>
+      </div>
+    </dl>
+    <details class="every">
+      <summary>The options of each build</summary>
+      <dl class="calls rows">
+        {
+          speed.builds.map(({ id, flags }) => (
+            <div>
+              <dt>{NAMES[id]}</dt>
+              <dd>
+                <Code text={flags.join(" ").replace("{toolchain}", `<Rust ${speed.rustc}>`)} is="options" />
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <p class="soft small beneath">
+        <Until version="0.2.0">
+          Ori ignores <code>-C debuginfo=2</code>, apart from a warning. It is there so that the figures include debug info as soon as Ori writes any.
+        </Until>
+      </p>
+    </details>
+  </section>
+</Page>
+
+<style>
+  .charts {
+    --apart: 2.25rem;
+  }
+
+  .head .charts {
+    margin-block: 2.75rem 2rem;
+  }
+
+  .under {
+    margin-bottom: 2.25rem;
+  }
+
+  .later {
+    margin-top: 3rem;
+  }
+
+  .beneath {
+    margin-top: 0.9rem;
+  }
+
+  .gains {
+    --apart: 3.25rem;
+  }
+
+  .gains h3 {
+    margin-bottom: 1.1rem;
+  }
+
+  .gains p {
+    margin-top: 1.4rem;
+  }
+
+  .every {
+    margin-top: 2.5rem;
+  }
+
+  .every > summary + * {
+    margin-top: 1.5rem;
+  }
+
+  .both {
+    --apart: 3rem;
+  }
+
+  .both h3 {
+    margin-bottom: 0.5rem;
+  }
+
+  @media print {
+    .both > div,
+    .gains > div {
+      break-inside: avoid;
+    }
+  }
+
+  .all {
+    width: 100%;
+  }
+
+  .all :is(th, td) {
+    padding: 0.4rem 1rem 0.4rem 0;
+    vertical-align: top;
+  }
+
+  .all thead th {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .all thead th > .soft {
+    font-weight: 400;
+  }
+
+  .all thead tr:last-child > * {
+    padding-bottom: 0.75rem;
+  }
+
+  .all thead .ours {
+    color: var(--copper-light);
+  }
+
+  .all tbody > tr:not(.metric) > * {
+    vertical-align: baseline;
+  }
+
+  .all .metric > th {
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--rule-strong);
+  }
+
+  /* What is measured stands beside its title, which somebody can then find alone. */
+  .metric > th > div {
+    display: grid;
+    grid-template-columns: var(--names) minmax(0, 41rem);
+    gap: 0.2rem var(--gap);
+  }
+
+  /* The name takes as many lines as it needs, and what is said about it stays together. */
+  .metric strong {
+    text-wrap: balance;
+  }
+
+  @media (min-width: 46.01rem) {
+    .metric strong:has(+ span + span) {
+      grid-row: 1 / span 2;
+    }
+
+    .metric div:has(span + span) {
+      grid-template-rows: auto 1fr;
+    }
+  }
+
+  .metric span {
+    grid-column: 2;
+    font-size: 1rem;
+  }
+
+  .all tbody > tr:last-child > * {
+    padding-bottom: 1.25rem;
+  }
+
+  tbody > tr:not(.metric) > th {
+    color: var(--soft);
+  }
+
+  .all td {
+    font: 400 0.9375rem/1.55 var(--code);
+    font-stretch: 75%;
+  }
+
+  .all td.ours {
+    color: var(--copper-light);
+  }
+
+  td span {
+    margin-left: 0.5rem;
+  }
+
+  .calls {
+    --apart: 1.5rem;
+  }
+
+  .calls dt {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .calls dd > :global(*) {
+    margin-top: 0.6rem;
+  }
+
+  /* The names of the rows are as wide as those of the notes above, and the four columns share the rest. */
+  @media (min-width: 46.01rem) {
+    .all {
+      table-layout: fixed;
+    }
+
+    .all tr > :last-child {
+      padding-right: 0;
+    }
+
+    colgroup:first-child > col {
+      width: calc(var(--names) + var(--gap));
+    }
+  }
+
+  /* There is no room for how many times as much beside the figure, so it stands below that. */
+  @media (max-width: 77rem) {
+    td span {
+      display: block;
+      margin-left: 0;
+    }
+  }
+
+  @media (max-width: 46rem) {
+    .metric > th > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .metric span {
+      grid-column: 1;
+    }
+
+    .all {
+      table-layout: fixed;
+    }
+
+    .all :is(th, td) {
+      padding-right: 0.5rem;
+    }
+
+    .all td {
+      white-space: nowrap;
+    }
+
+    /* The two modes stand a little apart, so that nobody takes the figures on both sides of the middle for a pair. */
+    .all thead tr:first-child > :last-child,
+    .all tr:not(.metric) > :nth-child(4) {
+      padding-left: 0.4rem;
+    }
+
+    colgroup:first-child > col {
+      width: 3.5rem;
+    }
+  }
+
+  /* All five columns have to fit without a second line in any of them. */
+  @media (max-width: 30rem) {
+    .all tr:not(.metric) > * {
+      padding-right: 0.35rem;
+      font-size: 0.8125rem;
+    }
+
+    .all td span {
+      font-size: 0.75rem;
+    }
+
+    colgroup:first-child > col {
+      width: 3rem;
+    }
+  }
+
+  @media (max-width: 23rem) {
+    .all tr:not(.metric) > * {
+      padding-right: 0;
+      font-size: 0.75rem;
+    }
+
+    .all td span {
+      font-size: 0.6875rem;
+    }
+
+    colgroup:first-child > col {
+      width: 2.5rem;
+    }
+  }
+</style>

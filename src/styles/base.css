@@ -1,0 +1,742 @@
+/* A page is read like the source that a compiler points at. A line runs down all of it. Left of that is the gutter, with the numbers of
+   lines, steps and versions. Right of it stands what is said: titles and code in the typeface of code, and what there is to say about them
+   in the other one. Whatever explains a word hangs from it. */
+:root {
+  --code: "Martian Mono", "Martian Mono at first", ui-monospace, monospace;
+  --body: "Source Serif 4", "Source Serif 4 at first", "Source Serif 4 on Android", Georgia, serif;
+  /* The edge of the page, how wide the gutter is, and how far behind its line everything begins. */
+  --edge: max(1rem, 4vw, calc((100% - 76rem) / 2));
+  --gutter: 5.75rem;
+  --indent: 2.25rem;
+  /* What lies between two columns, and how wide the first one is where a list has the names of things in it. */
+  --gap: clamp(1.75rem, 3.5vw, 3rem);
+  --names: 16rem;
+  /* The letters of a title stand closer than those of code. */
+  --track: -0.045em;
+  --stroke: 2px;
+}
+
+/* How far it is from one letter of a title to the next, for whatever hangs from one of them. */
+@property --letter {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@media (max-width: 64rem) {
+  :root {
+    --gutter: 4rem;
+    --indent: 1.5rem;
+    --names: 13rem;
+  }
+}
+
+/* A phone has no room for a gutter. What would stand in it stands above what it belongs to. */
+@media (max-width: 46rem) {
+  :root {
+    --gutter: 0rem;
+    --indent: 0rem;
+  }
+}
+
+@media (max-width: 22rem) {
+  :root {
+    --edge: 0.75rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  background: var(--ground);
+  scroll-padding-top: 1.5rem;
+}
+
+/* On a very large screen, everything is a little larger. */
+@media (min-width: 120rem) {
+  html {
+    font-size: 112.5%;
+  }
+}
+
+/* On a short page, the foot still reaches the end of the screen. */
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font: 400 1.125rem/1.55 var(--body);
+  /* Letters stand where the typeface wants them. Some browsers would move each of them to the next whole pixel. */
+  text-rendering: geometricPrecision;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+h1,
+.band > h2 {
+  font-family: var(--code);
+  font-variant-ligatures: none;
+  letter-spacing: var(--track);
+}
+
+h1 {
+  font-size: 2.5rem;
+  font-weight: 380;
+  line-height: 1.12;
+}
+
+/* Every part of a page begins with a sign on the line, as whatever a compiler adds to what it has shown. */
+.band > h2 {
+  position: relative;
+  margin-bottom: 1.75rem;
+  font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2.125rem);
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.band > h2::before {
+  content: "=";
+  position: absolute;
+  top: -0.2em;
+  left: calc(-1 * var(--indent));
+  padding-block: 0.2em;
+  background: var(--ground);
+  color: var(--sage);
+  transform: translateX(-50%);
+}
+
+h2,
+h3 {
+  font: 600 1.3125rem/1.3 var(--body);
+}
+
+p,
+ul,
+ol,
+dl,
+dd,
+pre,
+figure,
+table {
+  margin: 0;
+}
+
+p {
+  max-width: 41rem;
+  text-wrap: pretty;
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+a {
+  color: var(--sage);
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--sage-light);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sage-light);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--sage-edge);
+  color: #05080a;
+}
+
+/* Small words in the typeface of code: whose figure it is, which version, what something is called. */
+.label {
+  color: var(--soft);
+  font: 400 0.875rem/1.5 var(--code);
+  font-stretch: 87.5%;
+  letter-spacing: 0;
+}
+
+/* What can be pressed has an edge below it, as every word that a page points at. */
+.button {
+  display: inline-block;
+  padding: 0.8rem 1.25rem 0.65rem;
+  border-bottom: 3px solid var(--rule-strong);
+  background: var(--raised);
+  color: var(--ink);
+  font: 500 0.9375rem/1.3 var(--code);
+  font-stretch: 87.5%;
+  text-decoration: none;
+}
+
+.button:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.button.first {
+  border-color: var(--sage);
+  background: var(--sage-dark);
+  color: var(--sage-light);
+}
+
+.button.first:hover {
+  border-color: var(--sage-light);
+  color: var(--ink);
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--code);
+  font-stretch: 75%;
+  font-size: 0.86em;
+  /* Two characters stay two, also where the typeface has one sign for both. */
+  font-variant-ligatures: none;
+}
+
+:not(pre) > code {
+  color: var(--ink);
+}
+
+:is(a, h1, h2, h3) code {
+  color: inherit;
+}
+
+pre {
+  overflow-x: auto;
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+/* Whatever is scrolled has a shade at each edge behind which it goes on. At its ends, the ground lies over them and moves along. */
+pre[tabindex],
+.scroll {
+  background:
+    linear-gradient(to right, var(--behind) 40%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--behind) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 1rem calc(100% - 2px) no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 1rem calc(100% - 2px) no-repeat scroll,
+    var(--behind);
+}
+
+/* Whatever is code or comes out of a terminal lies on a ground of its own, behind a line like that of the page. */
+pre:is(.rust, .commands, .script, .options, .message) {
+  --behind: var(--behind-code);
+  padding: 0.9rem 1.25rem;
+  border-left: 1px solid var(--rule-strong);
+  background-color: var(--behind);
+  white-space: normal;
+}
+
+pre.rust {
+  white-space: pre;
+}
+
+/* The number of a line is not copied with it. */
+.numbered::before {
+  content: attr(data-line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: 2ch;
+  color: var(--soft);
+  text-align: end;
+}
+
+/* What a compiler says about a program that it does not take. Each part of it has the color that a terminal gives it, or the one that
+   comes closest here: the mistake is red, a note and its place are sage, and the frame steps back. */
+pre:is(.options, .message) {
+  color: var(--text);
+}
+
+.message .wrong {
+  color: var(--error);
+}
+
+.message .warned {
+  color: var(--copper-light);
+}
+
+.message .hint {
+  color: var(--sage-light);
+}
+
+.message .aside {
+  color: var(--soft);
+}
+
+.message .said {
+  color: var(--ink);
+}
+
+/* What somebody types. The sign is not copied with it, and belongs to the first line of a command, wherever that breaks. */
+.commands .line {
+  position: relative;
+  text-indent: 0;
+}
+
+.commands .line::before {
+  content: "$";
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--soft);
+}
+
+.commands .line.goes::before {
+  content: none;
+}
+
+/* What comes back is not copied, or else a terminal would take it for a command. */
+.commands .line.says {
+  padding-left: 0;
+  color: var(--soft);
+  user-select: none;
+}
+
+.commands .line.says::before {
+  content: none;
+}
+
+/* A line that goes on in the next one is indented there, so that nobody takes it for two. */
+.line {
+  display: block;
+  min-height: 1.6em;
+  padding-left: var(--behind-sign, 2ch);
+  text-indent: calc(-1 * var(--behind-sign, 2ch));
+  white-space: pre-wrap;
+}
+
+.line.kept {
+  white-space: pre;
+}
+
+/* An address can be longer than a phone is wide. */
+.word {
+  display: inline-block;
+  max-width: 100%;
+  text-indent: 0;
+  overflow-wrap: anywhere;
+}
+
+.options .line > .word:first-child {
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+
+/* On a phone, the letters become as small as it takes to show the longest line, whose letters are 0.6em wide each. If that would be too
+   small to read, the lines are scrolled anyway, and then the letters keep their size: whatever is missing to the least one is so many
+   times more than a letter that they are back at the largest. Before letters get smaller than 11 px, what is left free beside the code
+   does, down to 0.5rem. Where that would not be enough, it stays as wide as beside any other code. */
+@media (max-width: 30rem) {
+  pre {
+    --inside: calc(100vw - 2 * var(--edge) - 1px);
+    --left: calc((var(--inside) - 11.02px * 0.602 * var(--longest, 1)) / 2);
+    --beside: min(0.75rem, max(var(--left), clamp(0rem, 1000 * (0.5rem - var(--left)), 0.75rem)));
+    --room: calc(var(--inside) - 2 * var(--beside));
+    --fits: calc(var(--room) / (0.602 * var(--longest, 1)));
+    font-size: min(0.8125rem, var(--fits) + clamp(0rem, 1000 * (0.67rem - var(--fits)), 0.8125rem));
+  }
+
+  pre:is(.rust, .commands, .script, .options, .message) {
+    padding: 0.8rem var(--beside);
+  }
+}
+
+/* Options have hyphens in them, and one at the end of a line would look like a part of the word. */
+:not(pre) > code {
+  white-space: nowrap;
+}
+
+:not(pre) > code.long {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+pre code {
+  font-size: 1em;
+}
+
+/* Every part of a page begins behind the line. */
+.band {
+  position: relative;
+  padding: clamp(2.5rem, 5vw, 4.25rem) var(--edge) clamp(1.5rem, 3vw, 2.25rem) calc(var(--edge) + var(--gutter) + var(--indent));
+}
+
+/* The first part of a page. */
+.head {
+  padding-top: clamp(1.5rem, 3.4vw, 3rem);
+}
+
+/* What stands in the gutter beside something that begins right behind the line. */
+.in-gutter {
+  position: absolute;
+  right: calc(100% + var(--indent) + 1.1rem);
+  color: var(--soft);
+  font: 400 0.9375rem/1 var(--code);
+  font-stretch: 87.5%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 64rem) {
+  .in-gutter {
+    right: calc(100% + var(--indent) + 0.9rem);
+    font-size: 0.8125rem;
+  }
+}
+
+@media (max-width: 46rem) {
+  .head {
+    padding-top: 1rem;
+  }
+
+  /* The sign stands before the title, and a second line begins where the first one does. */
+  .band > h2 {
+    padding-left: 1.5ch;
+    text-indent: -1.5ch;
+  }
+
+  .band > h2::before {
+    position: static;
+    display: inline-block;
+    width: 1.5ch;
+    padding: 0;
+    text-indent: 0;
+    transform: none;
+  }
+
+  .in-gutter {
+    position: static;
+    font-size: 0.9375rem;
+  }
+}
+
+/* Links that stand below each other are known by their colour, and show the line only when somebody points at them. */
+.plain a:not(:hover) {
+  text-decoration-color: transparent;
+}
+
+/* Things that are said one by one. What each is about stands in a column of its own, so that somebody can go through that alone. */
+/* What stands below each other, as far apart as it says. */
+.rows,
+.facts {
+  display: grid;
+  gap: var(--apart);
+}
+
+.facts {
+  --apart: 1.75rem;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: var(--names) minmax(0, 1fr);
+  gap: 0.35rem var(--gap);
+}
+
+/* Where a name takes more lines than the first thing that is said about it, the second one still follows the first. */
+.facts > div:has(dd + dd) {
+  grid-template-rows: auto 1fr;
+}
+
+.facts dt:has(+ dd + dd) {
+  grid-row: 1 / span 2;
+}
+
+.facts dt {
+  grid-column: 1;
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.facts dd {
+  grid-column: 2;
+  max-width: 41rem;
+  text-wrap: pretty;
+}
+
+@media (max-width: 46rem) {
+  .facts > div,
+  .facts > div:has(dd + dd) {
+    grid-template: none / minmax(0, 1fr);
+  }
+
+  .facts :is(dt, dd),
+  .facts dt:has(+ dd + dd) {
+    grid-area: auto / 1;
+  }
+}
+
+.soft {
+  color: var(--soft);
+}
+
+/* What is there for whoever wants to know more. */
+.small {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+/* What is one word although there is a hyphen in it. */
+.whole {
+  white-space: nowrap;
+}
+
+/* The points of a list, each behind a sign as in a change: what is there or speaks for something, what is missing or speaks against it, and
+   a dot for whatever is neither. */
+.signs {
+  padding: 0;
+  list-style: none;
+}
+
+.signs > li {
+  position: relative;
+  padding-left: 1.4rem;
+}
+
+.signs > li::before {
+  content: "\b7";
+  position: absolute;
+  left: 0;
+  color: var(--soft);
+  font-family: var(--code);
+}
+
+.signs.plus > li::before {
+  content: "+";
+  color: var(--copper-light);
+}
+
+.signs.minus > li::before {
+  content: "-";
+  color: var(--other-light);
+}
+
+/* What only somebody hears who does not see the page. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.flow > * + * {
+  margin-top: 1rem;
+}
+
+.flow > h2 + * {
+  margin-top: 1.5rem;
+}
+
+table {
+  border-collapse: collapse;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+th {
+  text-align: start;
+  font-weight: 400;
+}
+
+summary {
+  width: fit-content;
+  color: var(--sage);
+  cursor: pointer;
+}
+
+summary:hover {
+  color: var(--sage-light);
+}
+
+summary::marker {
+  color: var(--sage);
+}
+
+/* Where a whole row can be unfolded, its arrow stands at the end of it. A plus there would be taken for one of the signs above. */
+summary.row {
+  position: relative;
+  width: auto;
+  padding-block: 0.7rem;
+  padding-right: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+details:last-child > summary.row {
+  border-bottom: 1px solid var(--rule);
+}
+
+details[open]:last-child > summary.row {
+  border-bottom-color: transparent;
+}
+
+summary.row::after {
+  content: "";
+  position: absolute;
+  top: 1.25rem;
+  right: 0.3rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: solid var(--sage);
+  border-width: 0 var(--stroke) var(--stroke) 0;
+  transform: rotate(45deg);
+}
+
+details[open] > summary.row::after {
+  transform: translateY(0.25rem) rotate(-135deg);
+}
+
+/* Code */
+
+.keyword {
+  color: var(--sage);
+}
+
+.comment {
+  color: var(--soft);
+}
+
+.name {
+  font-weight: 600;
+}
+
+.name.variable-1 {
+  color: var(--variable-1);
+}
+
+.name.variable-2 {
+  color: var(--variable-2);
+}
+
+.name.variable-3 {
+  color: var(--variable-3);
+}
+
+.name.variable-4 {
+  color: var(--variable-4);
+}
+
+/* A printer leaves out every surface unless it is told otherwise. These say something. */
+:is(.bar, .bar::before, .key) {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.skip {
+  position: absolute;
+  z-index: 1;
+  left: 1rem;
+  top: -5rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 3px solid var(--sage);
+  background: var(--sage-dark);
+  color: var(--ink);
+}
+
+.skip:focus {
+  top: 1rem;
+}
+
+/* Paper leads nowhere, and a sheet of it ends anywhere. */
+@media print {
+  .skip,
+  nav,
+  .menu,
+  footer ul {
+    display: none !important;
+  }
+
+  .band {
+    padding-block: 1.25rem;
+  }
+
+  /* Nobody can open anything on paper, so all of it is open there. */
+  details::details-content {
+    display: block;
+    block-size: auto;
+    content-visibility: visible;
+  }
+
+  summary {
+    break-after: avoid;
+    color: var(--ink);
+    font-weight: 600;
+    list-style: none;
+  }
+
+  summary.row {
+    border-bottom: 0 !important;
+  }
+
+  summary.row::after {
+    content: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  .label,
+  p:has(+ :is(pre, table, ol, ul, dl, figure)) {
+    break-after: avoid;
+  }
+
+  svg,
+  pre,
+  li,
+  tr,
+  figure,
+  .facts > div {
+    break-inside: avoid;
+  }
+
+  /* A browser puts a grid on the next sheet as a whole if it does not fit on what is left of this one. Blocks go on where there is room. */
+  :is(.rows, .facts) {
+    display: block !important;
+  }
+
+  :is(.rows, .facts) > * + * {
+    margin-top: var(--apart) !important;
+  }
+
+  /* A long script needs more than one sheet, and nobody can scroll one, so what is too long for a line goes on in the next. */
+  pre.script {
+    break-inside: auto;
+  }
+
+  .line.kept {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* One line of a text is never alone on a page. */
+  p {
+    orphans: 3;
+    widows: 3;
+  }
+}

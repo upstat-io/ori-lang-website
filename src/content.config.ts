@@ -1,135 +1,56 @@
-import { defineCollection, z } from 'astro:content';
-import { glob } from 'astro/loaders';
-import { proposalLoader } from './loaders/proposal-loader';
-import { planSectionLoader } from './loaders/plan-section-loader';
-import { publicPlans } from './lib/plan-data';
+import { defineCollection } from "astro:content";
+import { z } from "astro/zod";
+import { versions } from "./data/data.ts";
+import { block, code } from "./words.ts";
 
-const docsSchema = z.object({
-  title: z.string(),
-  description: z.string().optional(),
-  order: z.number(),
-  section: z.string().optional(),
-  // Sidebar metadata — only on root index.md files
-  sidebar_title: z.string().optional(),
-  sidebar_order: z.number().optional(),
-  sidebar_path: z.string().optional(),
+const unescaped = (html: string): string =>
+  html.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&");
+
+/** A block with a function in it is a program, and any other one holds commands. */
+const shown = (html: string): string => {
+  const text = unescaped(html).trimEnd();
+  return block(text, /\bfn\b/.test(text) ? "rust" : "commands");
+};
+
+/** How the paragraph begins that stands above a list of what works, or above one of what does not. */
+const SIGNS = new Map([
+  ["What works.", "plus"],
+  ["What does not work yet.", "minus"],
+  ["And there are things that Ori doesn", "minus"],
+]);
+
+/** A list with the signs of what the paragraph above it is about. */
+const signed = (above: string, list: string): string => {
+  const [, sign = ""] = [...SIGNS].find(([begins]) => above.replace(/^<p>(?:<strong>)?/, "").startsWith(begins)) ?? [];
+  return `${above}${list}<ul class="${`signs ${sign}`.trim()}">`;
+};
+
+/** What Markdown cannot say. */
+const finished = (html: string): string =>
+  html
+    .replace(/(<p>(?:(?!<\/p>).)*<\/p>)(\s*)<ul>/gs, (_, above: string, between: string) => signed(above, between))
+    // It knows no table without a head over its first column. An empty one would be read out as if it said something.
+    .replace(/<th([^>]*)><\/th>/g, "<td$1></td>")
+    .replace(/<th(?=[ >])/g, '<th scope="col"')
+    .replace(/<code>([^<]*)<\/code>(?!<\/pre>)/g, (_, html: string) => code(unescaped(html)))
+    .replace(/<pre[^>]*><code[^>]*>([^<]*)<\/code><\/pre>/g, (_, html: string) => shown(html))
+    // A figure stays on one line with its unit, and so does the name of the machine.
+    .replace(/(\d) (?=(?:ms|s|KB|MB|times|cores)\b)/g, "$1\u00a0")
+    .replaceAll("x86-64", '<span class="whole">x86-64</span>');
+
+/** The notes of every version, turned from Markdown into HTML. */
+const notes = defineCollection({
+  loader: {
+    name: "versions",
+    async load({ store, renderMarkdown }) {
+      store.clear();
+      for (const { id, notes } of versions) {
+        const { html } = await renderMarkdown(notes);
+        store.set({ id, data: {}, rendered: { html: finished(html) } });
+      }
+    },
+  },
+  schema: z.object({}),
 });
 
-const guide = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: '../compiler_repo/docs/guide' }),
-  schema: docsSchema.extend({ part: z.string().optional() }),
-});
-
-const spec = defineCollection({
-  loader: glob({ pattern: '{index,foreword,introduction,bibliography,grammar,operator-rules,[0-9][0-9]-*,annex-*}.md', base: '../compiler_repo/docs/ori_lang/v2026/spec' }),
-  schema: docsSchema,
-});
-
-const compilerDesign = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: '../compiler_repo/docs/compiler/design' }),
-  schema: docsSchema,
-});
-
-const formatter = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: '../compiler_repo/docs/tooling/formatter/design' }),
-  schema: docsSchema,
-});
-
-const lsp = defineCollection({
-  loader: glob({ pattern: '**/*.md', base: '../compiler_repo/docs/tooling/lsp/design' }),
-  schema: docsSchema,
-});
-
-// The roadmap is a v7 plan.json-native plan, loaded through the same
-// plan-section loader as every other plan (key: 'roadmap').
-const allPlans = [
-  { key: 'roadmap', base: '../plans/roadmap' },
-  ...publicPlans.map(r => ({ key: r.key, base: `${r.basePath}/${r.dir}` })),
-];
-
-const planSections = defineCollection({
-  loader: planSectionLoader({ plans: allPlans }),
-  schema: z.object({
-    plan: z.string(),
-    section: z.union([z.number(), z.string()]),
-    title: z.string(),
-    status: z.string(),
-    goal: z.string().optional(),
-    tier: z.number().optional(),
-    spec: z.union([z.string(), z.array(z.string())]).optional(),
-    inspired_by: z.array(z.string()).optional(),
-    depends_on: z.array(z.string()).optional(),
-    done: z.number().optional(),
-    total: z.number().optional(),
-    sections: z.array(z.object({
-      id: z.string(),
-      title: z.string(),
-      status: z.string(),
-    })).default([]),
-  }),
-});
-
-const blog = defineCollection({
-  loader: glob({ pattern: '*.md', base: './src/blog' }),
-  schema: z.object({
-    title: z.string(),
-    date: z.coerce.date(),
-    description: z.string(),
-  }),
-});
-
-const journeys = defineCollection({
-  loader: glob({ pattern: '[0-9][0-9]-*-results.md', base: '../docs/code-journeys' }),
-  schema: z.object({
-    journey: z.number(),
-    slug: z.string(),
-    theme: z.string(),
-    date: z.coerce.date(),
-    status: z.enum(['PASS', 'FAIL_EVAL', 'FAIL_AOT', 'FAIL_BOTH']),
-    expected: z.number(),
-    eval_result: z.number(),
-    aot_result: z.number(),
-    difficulty: z.enum(['simple', 'moderate', 'complex']),
-    prerequisites: z.array(z.string()).default([]),
-    learning_objectives: z.array(z.string()).default([]),
-    features: z.array(z.string()),
-    feature_description: z.string(),
-    score: z.number(),
-    score_breakdown: z.object({
-      instruction_efficiency: z.number(),
-      arc_correctness: z.number(),
-      attributes_safety: z.number(),
-      control_flow: z.number(),
-      ir_quality: z.number(),
-      binary_quality: z.number(),
-    }),
-    overflow_check: z.enum(['PASS', 'FAIL']),
-    bugs_found: z.array(z.object({
-      id: z.string(),
-      severity: z.string(),
-      description: z.string(),
-      status: z.enum(['OPEN', 'FIXED']),
-      found_in: z.string(),
-      fixed_in: z.string().optional(),
-    })).default([]),
-    related_journeys: z.array(z.object({
-      journey: z.number(),
-      relationship: z.string(),
-    })).default([]),
-  }),
-});
-
-const proposals = defineCollection({
-  loader: proposalLoader({ base: '../compiler_repo/docs/ori_lang/proposals' }),
-  schema: z.object({
-    title: z.string(),
-    status: z.enum(['approved', 'draft', 'rejected']),
-    author: z.string().optional(),
-    created: z.string().optional(),
-    approved: z.string().optional(),
-    rejected: z.string().optional(),
-    summary: z.string().optional(),
-  }),
-});
-
-export const collections = { guide, spec, 'compiler-design': compilerDesign, formatter, lsp, 'plan-sections': planSections, proposals, blog, journeys };
+export const collections = { notes };

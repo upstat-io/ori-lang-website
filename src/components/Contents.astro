@@ -1,0 +1,29 @@
+---
+/** What a long page holds, as links to its parts. */
+interface Props {
+  parts: readonly { id: string; title: string }[];
+}
+const { parts } = Astro.props;
+---
+
+<nav aria-label="On this page">
+  <span class="label" aria-hidden="true">On this page</span>
+  <ul class="plain">
+    {parts.map(({ id, title }) => <li><a href={`#${id}`}>{title}</a></li>)}
+  </ul>
+</nav>
+
+<style>
+  nav {
+    margin-top: 2.5rem;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.75rem;
+    margin-top: 0.4rem;
+    padding: 0;
+    list-style: none;
+  }
+</style>

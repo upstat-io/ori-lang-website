@@ -1,0 +1,18 @@
+---
+import { block, type Kind } from "../words.ts";
+
+/** Lines as they are. */
+interface Props {
+  text: string;
+  is?: Kind;
+  /** The variables that have a colour of their own, in the drawing beside it as well. */
+  variables?: readonly string[];
+  /** What the last command prints. */
+  says?: string;
+  /** The number of the first line, if a message names one of them. */
+  from?: number;
+}
+const { text, is = "rust", variables, says, from } = Astro.props;
+---
+
+<Fragment set:html={block(text, is, variables, says, from)} />

@@ -1,0 +1,102 @@
+---
+import { inDebug } from "../data/against.ts";
+import type { Figure } from "../data/data.ts";
+
+/**
+ * Two times as lines below a word that was measured. The one of Ori is as long as that word, and the other one so many times longer as it
+ * takes rustc in debug mode. Once, both light up at the same speed, so the shorter one is done first. Their whole length is there from the
+ * start, so whoever looks at that moment, or takes a picture, sees how far they reach.
+ */
+interface Props {
+  figure: Figure;
+  /** How many letters the word has. */
+  long: number;
+}
+const { figure, long } = Astro.props;
+const { ours, theirs, times, isOurs } = inDebug(figure);
+if (isOurs) throw new Error("Ori takes longer than rustc here, so nothing is as short as a word");
+---
+
+<ul style={`--long:${long};--times:${times}`}>
+  <li class="ours">
+    <span class="bar"></span>
+    <span class="says"><strong>{ours}</strong> with Ori in debug mode</span>
+  </li>
+  <li>
+    <span class="bar"></span>
+    <span class="says"><strong>{theirs}</strong> with rustc in debug mode</span>
+  </li>
+</ul>
+
+<style>
+  /* Where the longer one would not fit, both are shorter, and one is still as many times the other. */
+  ul {
+    --unit: min(var(--long) * var(--letter), 100% / var(--times));
+    --unlit: color-mix(in srgb, var(--ground) 55%, transparent);
+    display: grid;
+    gap: 0.3rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.9rem;
+  }
+
+  .bar {
+    flex: none;
+    width: calc(var(--unit) * var(--times));
+    height: 0.75rem;
+    background-color: var(--other);
+  }
+
+  .ours .bar {
+    width: var(--unit);
+    background-color: var(--copper);
+  }
+
+  .says {
+    color: var(--soft);
+    font: 400 1rem/1.3 var(--code);
+    font-stretch: 75%;
+  }
+
+  strong {
+    font-size: 1.125rem;
+    font-weight: 500;
+    font-stretch: 87.5%;
+  }
+
+  @media (max-width: 22rem) {
+    .says {
+      font-size: 0.9375rem;
+    }
+  }
+
+  .ours strong {
+    color: var(--copper-light);
+  }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .bar {
+      background-image: linear-gradient(var(--unlit), var(--unlit));
+      background-position: right;
+      background-repeat: no-repeat;
+      background-size: 0% 100%;
+      animation: lit calc(var(--times) * 0.25s) 0.3s linear backwards;
+    }
+
+    .ours .bar {
+      animation-duration: 0.25s;
+    }
+  }
+
+  @keyframes lit {
+    from {
+      background-size: 100% 100%;
+    }
+  }
+</style>

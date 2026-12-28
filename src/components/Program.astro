@@ -1,0 +1,176 @@
+---
+import { type Example, own, paragraphs } from "../data/data.ts";
+import { withCode } from "../words.ts";
+import Code from "./Code.astro";
+
+/** A small program, and what came of it. */
+interface Props {
+  of: Example;
+  /** Whether a program that is refused shows itself with the whole message from the start. Any other always does. */
+  isOpen?: boolean;
+}
+const { of, isOpen = false } = Astro.props;
+const said = of.outcome === "runs" ? [] : paragraphs(of);
+/** An error can take several paragraphs to explain. What is missing is said once for each place, and one is enough. */
+const shown = of.outcome === "refused" ? said.slice(0, 1) : said;
+const more = said.length - shown.length;
+const { text, from } = own(of);
+const message = shown.join("\n\n");
+---
+
+{
+  of.outcome === "refused" ? (
+    <details open={isOpen}>
+      <summary class="row">
+        <span class="in-gutter"><span class="heard">planned for </span>{of.comes}</span>
+        <h3 set:html={withCode(of.title)} />
+      </summary>
+      {/* A link to it leads in here, so that the browser opens what is around it. */}
+      <div class="rows" id={of.name}>
+        <Code text={text} from={from} />
+        <Code text={message} is="message" />
+        {more > 0 && (
+          <p class="soft">
+            And {more} more {more === 1 ? "error" : "errors"} like this
+          </p>
+        )}
+      </div>
+    </details>
+  ) : (
+    <article id={of.name} class:list={{ explained: of.outcome === "wrong" }}>
+      <h3 set:html={withCode(of.title)} />
+      <Code text={text} {...(message && { from })} />
+      {of.outcome === "runs" ? (
+        <p class="came">
+          {of.prints ? (
+            <>
+              Prints <code>{of.prints.trim()}</code>
+            </>
+          ) : of.status < 0 ? (
+            "Aborts at run time, because the result overflows"
+          ) : (
+            <>
+              Exits with code <code>{of.status}</code>
+            </>
+          )}
+        </p>
+      ) : (
+        <Code text={message} is="message" />
+      )}
+    </article>
+  )
+}
+
+<style>
+  article {
+    min-width: 0;
+    scroll-margin-top: 1.5rem;
+  }
+
+  article:not(.explained) {
+    margin-bottom: 2.25rem;
+    break-inside: avoid;
+  }
+
+  @media (min-width: 30.01rem) {
+    article:not(.explained) > :global(pre) {
+      font-size: 0.8125rem;
+    }
+  }
+
+  article:target > h3,
+  details:has(> :target) h3 {
+    color: var(--sage-light);
+  }
+
+  h3 {
+    font-size: 1.1875rem;
+  }
+
+  /* Such a message has long lines, so it stands beside the program if there is enough room for both. */
+  @media (min-width: 77rem) {
+    .explained {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 45rem;
+      gap: 0 1.5rem;
+      align-items: start;
+    }
+
+    .explained > h3 {
+      grid-column: 1 / -1;
+    }
+
+    .explained > :global(pre) {
+      font-size: 0.8125rem;
+    }
+  }
+
+  @media (min-width: 30.01rem) and (max-width: 64rem) {
+    .explained > :global(.message) {
+      font-size: clamp(0.72rem, calc((90vw - var(--gutter) - var(--indent) - 2.5rem - 3px) / (0.602 * var(--longest))), 0.8125rem);
+    }
+  }
+
+  article > :global(* + *) {
+    margin-top: 0.7rem;
+  }
+
+  /* What came of a program hangs from it. */
+  .came {
+    position: relative;
+    max-width: none;
+    margin-top: 0 !important;
+    padding: 0.55rem 0 0 1.75rem;
+    line-height: 1.45;
+  }
+
+  .came::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1.15rem;
+    height: calc(0.55rem + 0.75em);
+    border: solid var(--copper);
+    border-width: 0 0 var(--stroke) var(--stroke);
+  }
+
+  .came code {
+    color: var(--copper-light);
+  }
+
+  /* What is refused takes one line each: the version that is planned to bring it in the gutter, and what it is. */
+  summary {
+    display: block;
+    color: var(--soft);
+  }
+
+  summary:hover h3 {
+    color: var(--sage-light);
+  }
+
+  .in-gutter {
+    top: 1.07rem;
+  }
+
+  details > div {
+    --apart: 0.6rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+    column-gap: var(--gap);
+    align-items: start;
+    padding: 0.3rem 0 1.75rem;
+    scroll-margin-top: 5rem;
+  }
+
+  details .soft {
+    grid-column: 1 / -1;
+    font-size: 1rem;
+  }
+
+  @media (max-width: 46rem) {
+    .in-gutter {
+      display: block;
+      margin-bottom: 0.3rem;
+    }
+  }
+</style>

@@ -1,0 +1,245 @@
+---
+/**
+ * The title of a page, read as a compiler reads a line of source: words of it are underlined, and what there is to say about each hangs
+ * from it. The letters of a title are all as wide as each other, so the place of a word is the number of letters before it. Each note
+ * comes in a slot that is called like the word. A phone has no room for that. There nothing is underlined, and the notes are paragraphs
+ * below the title, so each of them has to say by itself what it is about. A title of which no word says more than the others has only a
+ * text below it.
+ */
+interface Props {
+  /** The title, line by line, and in each of them the words that something is said about. */
+  lines: { text: string; words: string[] }[];
+  /** The word that was measured. Its note hangs right below it, without a hook. */
+  measured?: string;
+  /** The word whose note can wait. Where the notes stand below each other, it comes behind everything else. */
+  waits?: string;
+}
+const { lines, measured, waits } = Astro.props;
+
+interface Note {
+  word: string;
+  /** How many letters stand before it in its line, and how many it has. */
+  from: number;
+  long: number;
+  /** Its place below the line: the last word comes first, so that no hook crosses a note. */
+  up: number;
+  html: string;
+}
+const read = await Promise.all(
+  lines.map(async ({ text, words }) => {
+    const notes = await Promise.all(
+      words.map(async (word, nth): Promise<Note> => {
+        const from = text.indexOf(word);
+        if (from < 0 || !Astro.slots.has(word)) throw new Error(`"${text}" does not say ${word}, or nothing is said about that`);
+        return { word, from, long: word.length, up: words.length - nth, html: await Astro.slots.render(word) };
+      }),
+    );
+    const ends = notes.map(({ from, long }) => from + long);
+    const pieces = notes.flatMap(({ word, from }, nth) => [{ text: text.slice(ends[nth - 1] ?? 0, from) }, { text: word, isWord: true }]);
+    return { pieces: [...pieces, { text: text.slice(ends.at(-1) ?? 0) }], notes };
+  }),
+);
+/** They come in the order of the title, also for somebody who hears them or goes through their links. */
+const notes = read.flatMap(({ notes }, line) => notes.map((note, nth) => ({ ...note, line, isLast: nth === 0, isMeasured: note.word === measured })));
+const [now, later] = [notes.filter(({ word }) => word !== waits), notes.filter(({ word }) => word === waits)];
+/** Each line has a row, and below it one for each of its notes. */
+const above = read.map((_, line) => read.slice(0, line).reduce((sum, { notes }) => sum + 1 + notes.length, 1));
+const rows = read.reduce((sum, { notes }) => sum + 1 + notes.length, 0);
+const longest = Math.max(...lines.map(({ text }) => text.length));
+const place = ({ line, up, from, long }: (typeof notes)[number]) => `--row:${above[line]! + up};--line:${above[line]! + 1};--from:${from};--long:${long}`;
+const parts = [now, "then", later] as const;
+---
+
+<div class="room">
+  <div class="pointed" style={`--longest:${longest};--rows:${rows}`}>
+    <h1>
+      {
+        read.map(({ pieces }, line) => (
+          <>
+            {line > 0 && " "}
+            <span class="of-title" data-line={read.length > 1 ? line + 1 : undefined} style={`--row:${above[line]}`}>{pieces.map(({ text, isWord }) => (isWord ? <span class:list={["pointed-at", { measured: text === measured }]}>{text}</span> : text))}</span>
+          </>
+        ))
+      }
+    </h1>
+    {
+      parts.map((part) =>
+        part === "then"
+          ? Astro.slots.has("default") && <div class:list={["then", { below: notes.length === 0 }]}><slot /></div>
+          : part.map((note) => (
+              <>
+                {note.up > 1 && <i style={place(note)} />}
+                <div class:list={["note", { ends: note.isLast, measured: note.isMeasured }]} style={place(note)}>
+                  {!note.isMeasured && <span class="about">{note.word}</span>}
+                  <Fragment set:html={note.html} />
+                </div>
+              </>
+            )),
+      )
+    }
+  </div>
+</div>
+
+<style>
+  .room {
+    container-type: inline-size;
+  }
+
+  .pointed {
+    --hook: 1.15rem;
+    --size: min(2.5rem, 10.6cqi);
+    --letter: calc(1ch + var(--track));
+    font: 380 var(--size) / 1.2 var(--code);
+    font-stretch: 75%;
+    letter-spacing: var(--track);
+  }
+
+  h1 {
+    font: inherit;
+  }
+
+  .pointed-at {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  .pointed-at.measured {
+    color: var(--copper-light);
+  }
+
+  .note,
+  .then {
+    position: relative;
+    margin-top: 1.5rem;
+    font: 400 1.125rem/1.55 var(--body);
+    letter-spacing: 0;
+  }
+
+  .note > :global(* + *) {
+    margin-top: 0.6rem;
+  }
+
+  .note > :global(p) {
+    max-width: 45rem;
+  }
+
+  .note.measured {
+    margin-top: 1rem;
+  }
+
+  /* The word that it is about, for whoever does not see from what it hangs. */
+  .about {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .about + :global(*) {
+    margin-top: 0;
+  }
+
+  i {
+    display: none;
+  }
+
+  @media screen and (min-width: 46.01rem) {
+    .pointed {
+      --size: min(4rem, 100cqi / (var(--longest) * 0.66));
+      --letter: calc(1ch + var(--track));
+      display: grid;
+      grid-template-rows: repeat(var(--rows), auto) auto;
+      grid-template-columns: minmax(0, 1fr);
+      font-stretch: 100%;
+    }
+
+    /* Each line of the title stands in the row in which it would stand if its notes were a part of it. */
+    h1 {
+      display: grid;
+      grid-row: 1 / span var(--rows);
+      grid-column: 1;
+      grid-template-rows: subgrid;
+    }
+
+    .of-title {
+      position: relative;
+      grid-row: var(--row);
+      white-space: pre;
+    }
+
+    /* The line stands below the tails of the letters. */
+    .pointed-at:not(.measured) {
+      padding-bottom: 0.07em;
+      border-bottom: var(--stroke) solid var(--sage-edge);
+    }
+
+    /* A title of one line has nothing to count. */
+    .of-title[data-line]::before {
+      content: attr(data-line);
+      content: attr(data-line) / "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: calc(100% + var(--indent) + 1.1rem);
+      display: flex;
+      align-items: center;
+      color: var(--soft);
+      font: 400 0.9375rem/1 var(--code);
+      letter-spacing: 0;
+    }
+
+    .note {
+      grid-column: 1;
+      grid-row: var(--row);
+      margin: 0 0 0.9rem calc(var(--from) * var(--letter));
+      padding: 0.4rem 0 0 calc(var(--hook) + 0.6rem);
+    }
+
+    .note::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: var(--hook);
+      height: calc(0.4rem + 0.82em);
+      border: solid var(--sage-edge);
+      border-width: 0 0 var(--stroke) var(--stroke);
+    }
+
+    /* What comes behind the last note of a line is the next line of the title. */
+    .note.ends {
+      margin-bottom: 1.9rem;
+    }
+
+    .note.measured {
+      margin-top: 0;
+      padding: 0.2rem 0 0;
+    }
+
+    .note.measured::before {
+      content: none;
+    }
+
+    /* The way of a hook past the notes of the words behind it. */
+    i {
+      display: block;
+      grid-column: 1;
+      grid-row: var(--line) / var(--row);
+      width: var(--stroke);
+      margin-left: calc(var(--from) * var(--letter));
+      background: var(--sage-edge);
+    }
+
+    .then {
+      grid-column: 1;
+      grid-row: calc(var(--rows) + 1);
+      margin-top: 0.6rem;
+    }
+
+    .then.below {
+      margin-top: 1.25rem;
+    }
+  }
+</style>

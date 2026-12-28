@@ -1,0 +1,21 @@
+---
+import { rustc } from "../data/data.ts";
+import Code from "./Code.astro";
+
+/** What somebody needs who wants to see what rustc makes of the same program. */
+interface Props {
+  /** The program's file. */
+  file?: string;
+}
+const { file = "program.rs" } = Astro.props;
+---
+
+<details class="flow">
+  <summary>Compile with rustc instead</summary>
+  <p>
+    rustc needs two more functions at the end of the program:
+  </p>
+  <Code text={rustc.adds.trim()} />
+  <p>Then compile it like this:</p>
+  <Code is="commands" text={`${rustc.command} ${file}`} />
+</details>

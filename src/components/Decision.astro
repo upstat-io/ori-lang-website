@@ -1,0 +1,112 @@
+---
+import { type Decision, isBefore, newest } from "../data/data.ts";
+import { withCode, withLinks } from "../words.ts";
+
+/** A question of the design: what was chosen, what else there was, and which papers stand behind the choice. */
+type Props = Decision;
+const { title, release, body, options, papers } = Astro.props;
+const chosen = options.find((option) => option.chosen);
+const others = options.filter((option) => !option.chosen);
+const isPlanned = isBefore(newest.id, release);
+const authors = (names: string[]) => (names.length > 3 ? `${names[0]} and others` : names.join(", "));
+---
+
+<details>
+  <summary class="row">
+    <strong set:html={withCode(title)} />
+    <span>
+      <Fragment set:html={withCode(chosen!.title)} />{isPlanned && <span class="soft"> (planned for {release})</span>}
+    </span>
+  </summary>
+  <div class="unfolded rows">
+    <p set:html={withCode(body)} />
+    {
+      [chosen!, ...others].map((option) => (
+        <div class:list={{ chosen: option === chosen }}>
+          {option === chosen && <p class="label">{isPlanned ? "What Ori will do" : "What Ori does"}</p>}
+          {option === others[0] && <p class="label">{others.length > 1 ? "The alternatives" : "The alternative"}</p>}
+          <h3 set:html={withCode(option.title)} />
+          <ul class="signs plus">
+            <li><span class="heard">For: </span><Fragment set:html={withLinks(withCode(option.for))} /></li>
+          </ul>
+          <ul class="signs minus">
+            <li><span class="heard">Against: </span><Fragment set:html={withLinks(withCode(option.against))} /></li>
+          </ul>
+        </div>
+      ))
+    }
+    {
+      papers.length > 0 && (
+        <div>
+          <h3>References</h3>
+          <ul class="papers rows">
+            {papers.map((paper) => (
+              <li>
+                <a href={paper.url}>{paper.title}</a>, {authors(paper.authors)}, {paper.year}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
+  </div>
+</details>
+
+<style>
+  summary {
+    display: grid;
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    gap: 0.25rem var(--gap);
+    padding-block: 1.1rem;
+    color: var(--text);
+  }
+
+  summary::after {
+    top: 1.6rem;
+  }
+
+  summary:hover strong {
+    color: var(--sage-light);
+  }
+
+  .unfolded {
+    --apart: 1.75rem;
+    max-width: 46rem;
+    padding-bottom: 2.5rem;
+  }
+
+  h3 {
+    font-size: 1.125rem;
+  }
+
+  .label {
+    margin-bottom: 0.3rem;
+  }
+
+  .chosen > .label {
+    color: var(--copper-light);
+  }
+
+  /* What speaks for a way and what speaks against it are two things. */
+  .signs {
+    margin-top: 0.75rem;
+  }
+
+  /* What speaks for something is not yet something that Ori can do. */
+  .signs.plus > li::before {
+    color: var(--ink);
+  }
+
+  .papers {
+    --apart: 0.4rem;
+    margin-top: 0.6rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 64rem) {
+    summary {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

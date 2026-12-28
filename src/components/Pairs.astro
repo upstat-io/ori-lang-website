@@ -1,0 +1,182 @@
+---
+import type { Steps } from "../data/steps.ts";
+
+/** Two times for each step of a build, side by side, all on one scale, and what they come to together. */
+interface Props extends Steps {
+  names: [string, string];
+}
+const { names, rows, whole } = Astro.props;
+const most = Math.max(...rows.flatMap(({ values }) => values));
+---
+
+<table>
+  <thead>
+    <tr><th scope="col">Step</th>{names.map((name, nth) => <th scope="col"><span class:list={["key", { ours: nth === 0 }]}></span>{name}</th>)}</tr>
+  </thead>
+  <tbody>
+    {
+      rows.map(({ title, ways, values, says }) => (
+        <tr>
+          <th scope="row">
+            <span class="step">{title}</span>
+            {ways && <span class="soft">{ways}</span>}
+          </th>
+          {values.map((value, nth) => (
+            <td>
+              <span class="who">{names[nth]}</span>
+              {value === 0 ? (
+                <span class="soft">{says[nth]}</span>
+              ) : (
+                <span class:list={["bar", { ours: nth === 0 }]} style={`--part: ${(value / most).toFixed(4)}`}>
+                  {says[nth]}
+                </span>
+              )}
+            </td>
+          ))}
+        </tr>
+      ))
+    }
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row">In total</th>
+      {whole.says.map((says, nth) => (
+        <td>
+          <span class="who">{names[nth]}</span>
+          {says}
+        </td>
+      ))}
+    </tr>
+  </tfoot>
+</table>
+
+<style>
+  table {
+    width: 100%;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 1rem 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+    line-height: 1.35;
+  }
+
+  .step {
+    display: block;
+  }
+
+  .step::first-letter {
+    text-transform: uppercase;
+  }
+
+  th > .soft {
+    display: block;
+    font-size: 1rem;
+    font-weight: 400;
+  }
+
+  thead th {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom-color: var(--rule-strong);
+  }
+
+  tfoot > tr > * {
+    color: var(--ink);
+    font-weight: 600;
+    border-bottom: 0;
+  }
+
+  td {
+    width: 35%;
+  }
+
+  .who {
+    display: none;
+  }
+
+  .key {
+    display: inline-block;
+    width: 1.1em;
+    height: 0.7rem;
+    margin-right: 0.6em;
+    background: var(--other);
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .bar::before {
+    content: "";
+    flex: none;
+    width: calc((100% - 5.5rem) * var(--part));
+    min-width: 3px;
+    height: 0.7rem;
+    background: var(--other);
+  }
+
+  .key.ours,
+  .bar.ours::before {
+    background: var(--copper);
+  }
+
+  /* On paper, a sum that comes again at the end of each page would be taken for that of the rows above it. */
+  @media print {
+    tfoot {
+      display: table-row-group;
+    }
+  }
+
+  /* There is no room for two figures side by side, so every one of them says whose it is. */
+  @media (max-width: 46rem) {
+    thead {
+      display: none;
+    }
+
+    tr {
+      display: grid;
+      padding-block: 0.7rem;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    tfoot > tr {
+      border-bottom: 0;
+    }
+
+    th,
+    td {
+      width: 100%;
+      padding: 0.15rem 0;
+      border: 0;
+    }
+
+    tbody th {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: 10.75rem minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .who {
+      display: block;
+      color: var(--text);
+      font-weight: 400;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    td {
+      grid-template-columns: 8.75rem minmax(0, 1fr);
+      font-size: 0.9375rem;
+    }
+  }
+</style>

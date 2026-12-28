@@ -1,0 +1,351 @@
+---
+import Contents from "../components/Contents.astro";
+import Line from "../components/Line.astro";
+import News from "../components/News.astro";
+import Pointed from "../components/Pointed.astro";
+import Until from "../components/Until.astro";
+import { inDebug } from "../data/against.ts";
+import { OURS, THEIRS } from "../data/builds.ts";
+import { aims, isBefore, newest, plans, speed } from "../data/data.ts";
+import { sum } from "../data/steps.ts";
+import Page from "../layouts/Page.astro";
+import { time, withCode } from "../words.ts";
+
+/** The parts of this page, by which somebody can point to them. */
+const PARTS = [
+  { id: "language", title: "First, the language itself" },
+  { id: "features", title: "Then the features that Ori exists for" },
+  { id: "libraries", title: "Then the libraries, and ordinary projects" },
+  { id: "speed", title: "Speed goals" },
+  { id: "front-end", title: "Replacing rustc’s front end" },
+] as const;
+const TITLES = Object.fromEntries(PARTS.map(({ id, title }) => [id, title])) as Record<(typeof PARTS)[number]["id"], string>;
+
+const { small, large } = speed;
+const [clean, changed] = ["compile.clean.clock", "compile.changed.clock"] as const;
+/** How far Ori is from the first goal, for either kind of build. */
+const today = [["Clean build", clean], ["After a small change", changed]].flatMap(([kind = "", metric = ""]) =>
+  ([["small programs", small], ["large program", large]] as const).map(([which, { figures }]) => ({ name: `${kind}, ${which}`, ...inDebug(figures[metric]!) })),
+);
+/** The aim that is about a build after a change, and what it means for the large program. */
+const [aim = ""] = aims.beyond;
+const first = Number(/\b(\d+) times\b/.exec(aims.first)?.[1]);
+const many = Number(/\b(\d+) times\b/.exec(aim)?.[1]);
+if (!first || !many) throw new Error(`the first goal or the first aim beyond it does not say how many times faster: ${aims.first} ${aim}`);
+const theirs = large.figures[changed]!.middle[THEIRS];
+
+/** What a clean build of the large program takes, and that for code generation and linking, and with Ori for the front end. */
+const [whole, wholeByThem] = [OURS, THEIRS].map((build) => large.figures[clean]!.middle[build]) as [number, number];
+const [together, byThem] = [OURS, THEIRS].map((build) => sum(large, build, ["machine-code", "linking"])) as [number, number];
+const front = sum(large, OURS, ["reading", "macros-and-names", "types", "borrows", "checks"]);
+const between = sum(large, OURS, ["everything-else"]);
+if (front < whole / 2) throw new Error("the front end no longer takes most of a clean build, so the page must not say so");
+/** Those of these steps that Ori runs on several threads. */
+const spread = sum(large, OURS, ["types", "checks"]);
+
+/** The versions from one to another, of which each stage has a line of its own. */
+const LAST = plans.at(-1)!.id;
+const stops = [{ ...newest, here: true }, ...plans.map((plan) => ({ ...plan, ...(plan.id === LAST && { link: { to: "#speed", says: "What that would take" } }) }))];
+const stage = (from: string, to: string) => stops.filter(({ id }) => !isBefore(id, from) && !isBefore(to, id));
+const stages = [stage(newest.id, "0.3.0"), stage("0.4.0", "0.14.0"), stage("0.15.0", LAST)] as const;
+if (stages.flat().length !== stops.length) throw new Error("some version belongs to no stage");
+
+/** Each aim has a reason of its own, so there have to be as many aims as reasons, and in this order. */
+const ABOUT = ["After a change to one function", "Code generation and linking", "A clean build"];
+ABOUT.forEach((about, at) => {
+  if (!aims.beyond[at]?.startsWith(`${about}: `) || aims.beyond.length !== ABOUT.length) throw new Error(`the aims beyond are not about ${ABOUT.join(", ")}`);
+});
+const [afterChange, codeAndLinking, cleanBuild] = aims.beyond.map((aim) => {
+  const [about = "", what = ""] = aim.split(/(?<=:) /);
+  return { about: about.slice(0, -1), what: what.charAt(0).toUpperCase() + what.slice(1) };
+}) as [Aim, Aim, Aim];
+interface Aim {
+  about: string;
+  what: string;
+}
+---
+
+<Page title="What comes next for Ori" description="What each planned version of Ori will bring, when ordinary projects will build with it, and how fast it should become.">
+  <section class="band head">
+    <Pointed lines={[{ text: "What comes next", words: [] }]}>
+      <div class="flow">
+        <p class="lead"><Until version="0.16.0">Ordinary projects won’t build with Ori before 0.16.0.</Until> There are no dates.</p>
+        <p>
+          Versions may be split, and features may move from one to another. <Until version="1.0.0">There is no plan yet for macOS, Windows or
+          ARM, nor for a newer Rust than {speed.rustc}, the version that Ori’s front end comes from.</Until>
+        </p>
+        <News />
+      </div>
+    </Pointed>
+    <Contents parts={PARTS} />
+  </section>
+
+  <section class="band" id="language">
+    <h2>{TITLES.language}</h2>
+    <p>Rust’s libraries are written in Rust, so Ori has to support most of the language before it can compile them.</p>
+    <div class="stage"><Line stops={stages[0]} /></div>
+  </section>
+
+  <section class="band" id="features">
+    <h2>{TITLES.features}</h2>
+    <div class="flow">
+      <p>
+        These features are the reason why Ori is being built: fast and reproducible builds that never wait for each other, changes to a running
+        program, and tools that use what the compiler knows. None of them needs the standard library, so they come first.
+      </p>
+      <p>
+        The price is that <Until version="0.15.0">until 0.15.0, Ori is only useful
+        for programs that use none of Rust’s libraries. Even <code>core</code> is missing until then, so ordinary <code>no_std</code> crates
+        won’t build either.</Until>
+      </p>
+    </div>
+    <div class="stage"><Line stops={stages[1]} /></div>
+  </section>
+
+  <section class="band" id="libraries">
+    <h2>{TITLES.libraries}</h2>
+    <p>
+      <Until version="0.15.0">
+        Something as common as a <code>for</code> loop has to wait for this, because the loop calls an iterator, and iterators are part
+        of <code>core</code>.
+      </Until>
+    </p>
+    <div class="stage"><Line stops={stages[2]} /></div>
+  </section>
+
+  <section class="band" id="speed">
+    <h2>{TITLES.speed}</h2>
+    <div class="aims rows">
+      <div class="flow">
+        <h3>The first goal</h3>
+        <p><Until version="0.14.0">The goal is that <Fragment set:html={withCode(aims.first.replace(/^By /, "by "))} /></Until></p>
+        <p>This is where Ori is today, in debug mode:</p>
+        <table>
+          <thead>
+            <tr><td></td><th scope="col">Ori</th><th scope="col">rustc</th></tr>
+          </thead>
+          <tbody>
+            {
+              today.map(({ name, ours, theirs, times, isOurs }) => (
+                <tr>
+                  <th scope="row">{name}</th>
+                  <td>{ours} {isOurs && <span class="soft">{times} times as long</span>}</td>
+                  <td>{theirs} {!isOurs && <span class="soft">{times} times as long</span>}</td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="flow">
+        <h3>What is missing for that</h3>
+        <p>
+          A clean build spends most of its time in the front end, which comes from rustc and will be <a href="#front-end">replaced step by step</a>.
+        </p>
+        <p>
+          After a small change, Ori still builds everything again, while rustc reuses most of its last build.
+        </p>
+        {
+          aims.so_far && (
+            <p>
+              <a href="/speed/#prototype">A prototype</a> keeps running between builds. After a change to the body of one function, it rebuilds
+              only that function. The benchmarks don’t measure this yet.
+            </p>
+          )
+        }
+      </div>
+    </div>
+    <h3 class="next">The aims beyond that</h3>
+    <p class="under">
+      {first} times as fast is only the first goal. Beyond that, we aim for {many} times. We haven’t derived that number from any
+      measurement, and nobody has shown yet that the last two of these aims are possible. The times are for the large program in debug mode.
+    </p>
+    <dl class="facts">
+      <div>
+        <dt>{afterChange.about}</dt>
+        <dd class="what" set:html={withCode(afterChange.what)} />
+        <dd>
+          That would be {time(theirs / many)} instead of {time(theirs)}. For this aim, Ori has to stay in memory with everything it knows about
+          the program. It has to read, check and compile only the changed function, and leave the rest of the executable unchanged. The
+          prototype already works like that.
+        </dd>
+      </div>
+      <div>
+        <dt>{codeAndLinking.about}</dt>
+        <dd class="what" set:html={withCode(codeAndLinking.what)} />
+        <dd>
+          That would be {time(byThem / many)} instead of {time(byThem)}. Ori takes {time(together)} today, already on several cores. For this aim,
+          every step has to keep its data in columns, as the graph already does, and none can go through the whole program on a single core.
+        </dd>
+      </div>
+      <div>
+        <dt>{cleanBuild.about}</dt>
+        <dd class="what" set:html={withCode(cleanBuild.what)} />
+        <dd>
+          A factor of {many} would mean {time(wholeByThem / many)} instead of {time(wholeByThem)}. Ori takes {time(whole)} today, and {time(front)} of that are steps of rustc’s front end.
+          Another {time(between)} fall outside the steps that the benchmarks track, most of it front-end work, too: lowering the syntax tree to HIR, rustc’s simplified form of it. So for this aim, the
+          front end has to be <a href="#front-end">replaced step by step</a>.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band" id="front-end">
+    <h2>{TITLES["front-end"]}</h2>
+    <div class="flow">
+      <p>
+        Using the front end of rustc {speed.rustc} was the quickest way to get started. <Until version="0.2.0">None of it has been replaced
+        yet.</Until> Ori will replace each part once its own version accepts the same programs, finds the same errors, and is faster.
+      </p>
+      <p>The planned steps:</p>
+    </div>
+    <ol class="rows">
+      <li>
+        All of the front end will run on several cores. <Until version="0.2.0">Today, only type checking and the other checks do. For the
+        large program, they take {time(spread)} of the front end’s {time(front)}.</Until>
+      </li>
+      <li>
+        It will stay in memory between builds, so that nothing unchanged is read or checked again.
+      </li>
+      <li>Ori will read files, expand macros and resolve names with code of its own.</li>
+      <li>
+        Ori will build the graph directly from the syntax tree. rustc’s type checker still needs HIR, so until the last step, HIR will be made
+        for the type checker alone.
+      </li>
+      <li>
+        Type checking and trait solving will be replaced last, because they are the hardest to get exactly right. Then nothing will need HIR
+        anymore.
+      </li>
+    </ol>
+  </section>
+</Page>
+
+<style>
+  .stage {
+    margin-top: 2.5rem;
+  }
+
+  .aims {
+    --apart: 2.5rem;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    column-gap: var(--gap);
+  }
+
+  .aims > .flow > h3 + * {
+    margin-top: 0.6rem;
+  }
+
+  table {
+    width: 100%;
+  }
+
+  th,
+  td {
+    padding: 0.55rem 1rem 0.55rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+
+  thead th {
+    border-bottom-color: var(--rule-strong);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  td {
+    font: 400 0.9375rem/1.5 var(--code);
+    font-stretch: 75%;
+  }
+
+  td:nth-child(2) {
+    color: var(--copper-light);
+  }
+
+  td span {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .next {
+    margin-top: 3.5rem;
+  }
+
+  .under {
+    margin-block: 0.6rem 2.25rem;
+  }
+
+  /* What the aim is stands out from the reason for it. */
+  dl > div > .what {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  dl > div > .what + dd {
+    margin-top: 0.25rem;
+  }
+
+  ol {
+    --apart: 0.9rem;
+    margin-top: 1.5rem;
+    padding: 0;
+    counter-reset: part;
+    list-style: none;
+  }
+
+  ol > li {
+    position: relative;
+    max-width: 41rem;
+    counter-increment: part;
+  }
+
+  ol > li::before {
+    content: counter(part);
+    position: absolute;
+    top: 0.42em;
+    right: calc(100% + var(--indent) + 1.1rem);
+    color: var(--soft);
+    font: 400 0.9375rem/1 var(--code);
+  }
+
+  @media (max-width: 64rem) {
+    .aims {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* There is no room for the name of a row beside its two figures, so it stands above them. */
+  @media (max-width: 30rem) {
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      padding-block: 0.55rem;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    :is(th, td) {
+      padding: 0;
+      border: 0;
+    }
+
+    tbody th {
+      grid-column: 1 / -1;
+      margin-bottom: 0.15rem;
+      color: var(--ink);
+    }
+
+    thead td {
+      display: none;
+    }
+  }
+
+  @media (max-width: 46rem) {
+    ol > li {
+      padding-left: 1.75rem;
+    }
+
+    ol > li::before {
+      right: auto;
+      left: 0;
+    }
+  }
+</style>

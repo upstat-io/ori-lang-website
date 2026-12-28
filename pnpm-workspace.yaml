@@ -1,0 +1,12 @@
+# A release must be two weeks old (in minutes) before it may be installed, dependencies of dependencies included.
+minimumReleaseAge: 20160
+
+# Exact versions only, so the same source always gives the same page.
+savePrefix: ""
+
+# Astro brings svgo, and the newest svgo still asks for a css-what and, by way of css-select, for a domutils with known
+# weaknesses. Both are mended in the next major version, and this css-select goes with them. These lines can go once svgo
+# asks for them by itself.
+overrides:
+  svgo>css-select: 7.0.0
+  svgo>css-what: 8.1.0

@@ -1,0 +1,105 @@
+/* One look for everybody, whatever a system asks for: near black, with text that does not glare. There are two accents. Copper is Ori
+   as it is today: its name, its bars, its graph, and what works. What is only planned has the colour of text. Sage is what somebody can do: links, buttons, and the words of the language in code.
+   The four variables have colours of the same muted kind. Two of them are dark and two are light, so that they can still be told apart by
+   somebody who does not see red, green or blue. */
+:root {
+  color-scheme: dark;
+
+  --ground: #05080a;
+  --panel: #0b1014;
+  --raised: #161c22;
+  --raised-more: #1a2028;
+  --behind-code: #080b0e;
+
+  --ink: #e8e8e8;
+  --text: #d0d0d0;
+  --soft: #ababab;
+
+  --rule: rgb(255 255 255 / 0.14);
+  --rule-strong: rgb(255 255 255 / 0.3);
+
+  --copper: #c8a228;
+  --copper-light: #e4ca58;
+  --copper-dark: #3a2e10;
+  --sage: #6cbcb8;
+  --sage-light: #88cec8;
+  --sage-dark: #132a2f;
+  --sage-edge: #48908e;
+  --error: #d45a68;
+
+  /* rustc, and whatever else is only there to compare with. */
+  --other: #6f7a85;
+  --other-light: #a4aeb8;
+
+  --variable-1: #5b92c4;
+  --variable-2: #c07a66;
+  --variable-3: #a6d6a2;
+  --variable-4: #dcb4ec;
+
+  /* What a box lies on, and the shade at its edge if there is more in it than it shows. */
+  --behind: var(--ground);
+  --shade: rgb(232 232 232 / 0.14);
+}
+
+/* Whoever has a system with a contrast theme sees only the colours of that theme. It has one for text, one for what matters less and one
+   for links, so Ori is drawn like text, and whatever it is compared with is quieter. */
+@media (forced-colors: active) {
+  :root {
+    color-scheme: light dark;
+    --ground: Canvas;
+    --panel: Canvas;
+    --raised: Canvas;
+    --raised-more: Canvas;
+    --behind-code: Canvas;
+    --ink: CanvasText;
+    --text: CanvasText;
+    --soft: CanvasText;
+    --rule: GrayText;
+    --rule-strong: GrayText;
+    --copper: CanvasText;
+    --copper-light: CanvasText;
+    --copper-dark: Canvas;
+    --sage: LinkText;
+    --sage-light: LinkText;
+    --sage-dark: Canvas;
+    --sage-edge: LinkText;
+    --error: CanvasText;
+    --other: GrayText;
+    --other-light: GrayText;
+    --variable-1: LinkText;
+    --variable-2: CanvasText;
+    --variable-3: LinkText;
+    --variable-4: CanvasText;
+    --shade: GrayText;
+  }
+}
+
+/* On paper it is dark ink on white. */
+@media print {
+  :root {
+    color-scheme: light;
+    --ground: #ffffff;
+    --panel: #ffffff;
+    --raised: #ffffff;
+    --raised-more: #ffffff;
+    --behind-code: #ffffff;
+    --ink: #101418;
+    --text: #1c2126;
+    --soft: #4c545c;
+    --rule: #b9bfc4;
+    --rule-strong: #6f7a85;
+    --copper: #75590b;
+    --copper-light: #4d3a04;
+    --copper-dark: #f3ead0;
+    --sage: #1d5f63;
+    --sage-light: #1d5f63;
+    --sage-dark: #ffffff;
+    --sage-edge: #1d5f63;
+    --error: #a3283a;
+    --other-light: #4c545c;
+    --variable-1: #1f5a92;
+    --variable-2: #a2452c;
+    --variable-3: #2f7a2a;
+    --variable-4: #7d3f9b;
+  }
+}

@@ -1,0 +1,154 @@
+/* The drawing of a function's graph. A line has the colour of the variable that holds its value. */
+.graph {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  font: 400 14px/1 var(--code);
+  font-stretch: 75%;
+  font-variant-ligatures: none;
+}
+
+.graph text {
+  fill: var(--ink);
+  text-anchor: middle;
+}
+
+.graph path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* The ground on which a line runs parts it from the lines that it crosses. */
+.graph .rim {
+  stroke: var(--ground);
+  stroke-width: 7;
+}
+
+.graph .loop > .rim {
+  stroke: var(--panel);
+}
+
+.graph .way > .rim {
+  stroke: var(--raised-more);
+}
+
+.graph .loop > rect {
+  fill: var(--panel);
+  stroke: var(--rule-strong);
+}
+
+.graph .choice > rect {
+  fill: var(--ground);
+  stroke: var(--rule-strong);
+}
+
+.graph .way > rect {
+  fill: var(--raised-more);
+}
+
+/* On a single ground, a branch needs an edge. */
+@media print, (forced-colors: active) {
+  .graph .way > rect {
+    stroke: var(--rule);
+  }
+}
+
+/* A contrast theme has no other ground for an operation either. */
+@media (forced-colors: active) {
+  .graph :is(.operation, .title) > rect {
+    stroke: var(--copper);
+  }
+}
+
+.graph .operation > rect,
+.graph .title > rect {
+  fill: var(--copper-dark);
+}
+
+.graph .edge {
+  stroke: var(--copper);
+}
+
+.graph .operation > text,
+.graph .title > rect + text {
+  fill: var(--copper-light);
+}
+
+.graph .stop > polygon {
+  fill: var(--ground);
+  stroke: var(--error);
+  stroke-width: 1.5;
+}
+
+.graph .stop > text {
+  fill: var(--error);
+}
+
+.graph .constant > rect {
+  fill: var(--ground);
+  stroke: var(--rule-strong);
+}
+
+.graph .title > text {
+  fill: var(--soft);
+  font-size: 13px;
+}
+
+.graph .name > rect {
+  fill: var(--ground);
+}
+
+.graph .loop > .name > rect {
+  fill: var(--panel);
+}
+
+.graph .way > .name > rect {
+  fill: var(--raised-more);
+}
+
+.graph .name > text {
+  fill: var(--line);
+  font-size: 13px;
+}
+
+.graph path.back {
+  stroke: var(--copper);
+}
+
+.graph path.state {
+  stroke: var(--soft);
+  stroke-dasharray: 5 4;
+}
+
+.graph .state {
+  --line: var(--soft);
+}
+
+.graph .variable-1 {
+  --line: var(--variable-1);
+}
+
+.graph .variable-2 {
+  --line: var(--variable-2);
+}
+
+.graph .variable-3 {
+  --line: var(--variable-3);
+}
+
+.graph .variable-4 {
+  --line: var(--variable-4);
+}
+
+.graph path[class*="variable"] {
+  stroke: var(--line);
+}
+
+/* What a phone shows smaller than it is has larger letters to begin with. */
+.dense .graph,
+.dense .graph :is(.title, .name) > text {
+  font-size: 15px;
+}

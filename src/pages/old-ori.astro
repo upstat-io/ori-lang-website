@@ -1,0 +1,81 @@
+---
+import Code from "../components/Code.astro";
+import Lives from "../components/Lives.astro";
+import Pointed from "../components/Pointed.astro";
+import { versions } from "../data/data.ts";
+import { LAST, ended } from "../data/language.ts";
+import Page from "../layouts/Page.astro";
+import { REPOSITORY, WEBSITE } from "../places.ts";
+
+/** Everything of the language as it was at the end. */
+const LANGUAGE = `${REPOSITORY}/tree/old_ori`;
+const first = versions.at(-1)!;
+---
+
+<Page
+  title="The old Ori"
+  description="What became of the programming language that used to be called Ori, and where its code and documentation are."
+  card={{ name: "old-ori", shows: `The old Ori. The language ended in ${ended}, and the compiler for Rust took its place.` }}
+>
+  <section class="band head">
+    <Pointed lines={[{ text: "The old Ori", words: ["old"] }]}>
+      <Fragment slot="old">
+        <p class="lead">Ori used to be a programming language. Since version {first.id}, it has been a compiler for Rust.</p>
+        <p>
+          The language had value semantics and built-in tests. Its last release came out in {ended}, and there won’t be another. The time that
+          went into the language now goes into the compiler for Rust, and there isn’t enough for both. The compiler comes from the same people,
+          but it is a different project.
+        </p>
+        <p>
+          If you have a question about the language, you can still ask it in <a href={`${REPOSITORY}/discussions`}>the discussions on GitHub</a>.
+        </p>
+      </Fragment>
+    </Pointed>
+    <Lives />
+  </section>
+  <section class="band">
+    <h2>What is still available</h2>
+    <ul class="still">
+      <li>
+        <a href={`${LANGUAGE}/docs/guide`}>The guide</a> and <a href={`${LANGUAGE}/docs/ori_lang/v2026/spec`}>the specification</a>, as they were
+        at the end
+      </li>
+      <li>
+        <a href={LANGUAGE}>The source code</a> of the compiler and the standard library, licensed under MIT and Apache-2.0, on the
+        branch <code>old_ori</code> of the repository
+      </li>
+      <li>
+        <a href={`${REPOSITORY}/releases/tag/${LAST}`}>The last release</a>, {LAST}, and <a href={`${REPOSITORY}/releases`}>all releases before it</a>
+      </li>
+      <li>
+        <a href={`${WEBSITE}/tree/old_ori`}>The source of the old website</a>, on the branch <code>old_ori</code> of its repository
+      </li>
+    </ul>
+  </section>
+  <section class="band flow">
+    <h2>How to install it</h2>
+    <p>
+      The old install script fetches the newest release, and that is now the compiler for Rust. So you have to name the version that you want:
+    </p>
+    <Code is="commands" text={`curl -fsSL https://raw.githubusercontent.com/upstat-io/ori-lang/old_ori/install.sh |\n  sh -s -- --version ${LAST}`} />
+    <p class="soft">
+      The language and the compiler both install a program called <code>ori</code> in the same place. Whichever you install last replaces the
+      other.
+    </p>
+  </section>
+</Page>
+
+<style>
+  .still {
+    display: grid;
+    gap: 0.75rem;
+    max-width: 46rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .flow > :global(pre) {
+    width: fit-content;
+    max-width: 100%;
+  }
+</style>

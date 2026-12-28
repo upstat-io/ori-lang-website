@@ -1,0 +1,70 @@
+---
+import { versions } from "../data/data.ts";
+import { LAST, ended, month } from "../data/language.ts";
+
+const first = versions.at(-1)!;
+---
+
+<ol class="lives">
+  <li>
+    <span class="sign" aria-hidden="true">-</span>
+    <strong>Ori, the language</strong>
+    <span class="when">ended with {LAST} in {ended}</span>
+  </li>
+  <li class="new">
+    <span class="sign" aria-hidden="true">+</span>
+    <strong>Ori, the compiler for Rust</strong>
+    <span class="when">began with {first.id} in {month(first.released_at)}</span>
+  </li>
+</ol>
+
+<style>
+  /* One took the place of the other, which is shown as a change is. */
+  .lives {
+    display: grid;
+    gap: 0.9rem;
+    margin-top: 2.5rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lives li {
+    position: relative;
+  }
+
+  .lives strong {
+    display: block;
+    color: var(--other-light);
+    font: 400 clamp(1.125rem, 0.9rem + 0.9vw, 1.625rem) / 1.4 var(--code);
+    letter-spacing: var(--track);
+  }
+
+  .lives .new :is(strong, .sign) {
+    color: var(--copper-light);
+  }
+
+  .when {
+    color: var(--soft);
+  }
+
+  .sign {
+    position: absolute;
+    left: calc(-1 * var(--indent));
+    background: var(--ground);
+    color: var(--other-light);
+    font: 400 1.625rem/1.4 var(--code);
+    transform: translateX(-50%);
+  }
+
+  @media (max-width: 46rem) {
+    .lives li {
+      padding-left: 1.75rem;
+    }
+
+    .sign {
+      left: 0;
+      font-size: 1.25rem;
+      transform: none;
+    }
+  }
+</style>

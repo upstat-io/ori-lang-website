@@ -1,0 +1,175 @@
+---
+import { NAMES, OURS, RELEASE, THEIRS, shown } from "../data/builds.ts";
+import { type Build, builds as clocks, speed } from "../data/data.ts";
+import { place } from "../scale.ts";
+import { time } from "../words.ts";
+
+/**
+ * Every small program as a line that runs from its build time with Ori up to that with rustc in the same mode. On this scale the same way is
+ * always the same factor, so the length of a line says how many times as long rustc takes. A build for a release has a dot, but no line leads
+ * there, since rustc does something else in that mode.
+ */
+interface Props {
+  builds?: readonly (typeof shown)[number][];
+}
+const { builds = shown } = Astro.props;
+const HIGH = 100;
+
+const programs = speed.small.programs
+  .map(({ figures }) => builds.map((build) => figures["compile.clean.clock"]![build]))
+  .toSorted(([a = 0, b = 0], [c = 0, d = 0]) => a - c || b - d);
+const all = programs.flat();
+const scale = { from: Math.min(...all) * 0.86, to: Math.max(...all) * 1.12, long: HIGH };
+const ticks = [10, 30, 100, 300].filter((value) => value > scale.from && value < scale.to);
+const up = (value: number): string => (HIGH - place(scale, value)).toFixed(3);
+const at = (nth: number): string => (nth + 0.5).toString();
+
+/** The ends of a line: the build times of both compilers in debug mode. */
+const ends = (times: readonly (number | undefined)[]) => [OURS, THEIRS].map((build) => times[builds.indexOf(build)]!);
+
+/** Between which times nine of ten of them are built. */
+const most = (build: Build): string => {
+  const times = clocks(build).sort((a, b) => a - b);
+  return [0.05, 0.95].map((part) => time(times[Math.round(part * (times.length - 1))]!)).join(" and ");
+};
+const label = `Every small program as a line from its build time with Ori up to that with rustc, both in debug mode, on a logarithmic scale. Nine out of ten lie between ${most(OURS)} with Ori, and between ${most(THEIRS)} with rustc. In release mode, rustc takes between ${most(RELEASE)}.`;
+---
+
+<div class="chart">
+  <ul>
+    {builds.map((build) => <li class={build}><span class="key"></span>{NAMES[build]}</li>)}
+  </ul>
+  <div class="drawn" role="img" aria-label={label}>
+    <svg viewBox={`0 0 ${programs.length} ${HIGH}`} preserveAspectRatio="none">
+      {ticks.map((value) => <path class="tick" d={`M0 ${up(value)}H${programs.length}`} />)}
+      <path class="ways" d={programs.map((times, nth) => `M${at(nth)} ${up(Math.min(...ends(times)))}V${up(Math.max(...ends(times)))}`).join("")} />
+      {builds.map((_, build) => <path class:list={["dots", builds[build]]} d={programs.map((times, nth) => `M${at(nth)} ${up(times[build]!)}h0`).join("")} />)}
+    </svg>
+    {ticks.map((value) => <span class="says" style={`top:${up(value)}%`}>{time(value)}</span>)}
+  </div>
+</div>
+
+<style>
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 1.75rem;
+    margin-bottom: 1.25rem;
+    padding: 0;
+    color: var(--text);
+    font: 400 var(--letters, 0.9375rem) / 1.3 var(--code);
+    font-stretch: 75%;
+    list-style: none;
+  }
+
+  .key {
+    display: inline-block;
+    width: 0.65em;
+    height: 0.65em;
+    margin-right: 0.6em;
+    border-radius: 50%;
+    background: var(--dot);
+  }
+
+  .ori-debug {
+    --dot: var(--copper);
+  }
+
+  li.ori-debug {
+    color: var(--copper-light);
+  }
+
+  .rustc-debug-plain {
+    --dot: var(--other-light);
+  }
+
+  .rustc-release {
+    --dot: var(--other);
+  }
+
+  .drawn {
+    position: relative;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: var(--high, 25rem);
+    overflow: visible;
+  }
+
+  path {
+    fill: none;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .tick {
+    stroke: var(--rule);
+  }
+
+  .ways {
+    stroke: var(--rule-strong);
+  }
+
+  .dots {
+    stroke: var(--dot);
+    stroke-width: var(--wide, 5px);
+    stroke-linecap: round;
+  }
+
+  /* On white, so many lines beside each other would be darker than the dots at their ends. */
+  @media print {
+    .drawn {
+      --wide: 3px;
+    }
+
+    .ways {
+      stroke: var(--rule);
+      stroke-width: 0.5px;
+    }
+  }
+
+  /* What a line of the scale means stands in the gutter. */
+  .says {
+    position: absolute;
+    right: calc(100% + var(--indent) + 1.1rem);
+    color: var(--soft);
+    font: 400 var(--letters, 0.9375rem) / 1 var(--code);
+    font-stretch: 75%;
+    white-space: nowrap;
+    transform: translateY(-50%);
+  }
+
+  @media (max-width: 64rem) {
+    .dots {
+      stroke-width: var(--wide, 3.5px);
+    }
+
+    .says {
+      right: calc(100% + var(--indent) + 0.6rem);
+      font-size: var(--letters, 0.8125rem);
+    }
+  }
+
+  @media (max-width: 46rem) {
+    .chart {
+      padding-left: var(--beside, 3.4rem);
+    }
+
+    ul {
+      margin-left: calc(-1 * var(--beside, 3.4rem));
+    }
+
+    svg {
+      height: var(--high, 21rem);
+    }
+
+    .dots {
+      stroke-width: var(--wide, 2.25px);
+    }
+
+    .says {
+      right: calc(100% + 0.6rem);
+    }
+  }
+</style>

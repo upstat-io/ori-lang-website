@@ -1,0 +1,37 @@
+---
+import Lives from "../../components/Lives.astro";
+import Card from "../../layouts/Card.astro";
+---
+
+<Card title="The old Ori">
+  <h1>The old Ori</h1>
+  <p>Ori used to be a programming language. Now it is a compiler for Rust.</p>
+  <Lives />
+</Card>
+
+<style>
+  h1 {
+    margin-top: 72px;
+    font-size: 72px;
+  }
+
+  p {
+    max-width: none;
+    margin-top: 14px;
+    font-size: 28px;
+  }
+
+  h1 ~ :global(.lives) {
+    gap: 26px;
+    margin-top: 58px;
+    font-size: 26px;
+  }
+
+  h1 ~ :global(.lives strong) {
+    font-size: 40px;
+  }
+
+  h1 ~ :global(.lives .sign) {
+    font-size: 40px;
+  }
+</style>

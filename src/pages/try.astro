@@ -1,0 +1,235 @@
+---
+import Code from "../components/Code.astro";
+import ForRustc from "../components/ForRustc.astro";
+import Pointed from "../components/Pointed.astro";
+import Until from "../components/Until.astro";
+import { command, examples, missing, newest, picture, speed, told } from "../data/data.ts";
+import install from "../install.sh?raw";
+import Page from "../layouts/Page.astro";
+import { REPOSITORY } from "../places.ts";
+
+const fibonacci = picture("fibonacci");
+const letters = examples.find(({ name }) => name === "letters")!;
+const folder = `ori-${newest.id}-x86_64-unknown-linux-gnu`;
+const load = `${REPOSITORY}/releases/download/v${newest.id}`;
+const cargo = missing.find(({ title }) => title === "Cargo")!;
+/** How many times as long a small program takes with an Ori that was built without a profile. */
+const [, slower] = /^The plain build takes ([\d.]+) times as long as the measured one to compile a small program/.exec(told("The plain build takes")) ?? [];
+if (!slower) throw new Error("the notes don’t say how much slower the plain build is for a small program");
+---
+
+<Page title="Try Ori" description="How to install Ori on Linux, compile a first Rust program with it, and what to expect when you give it one of your own.">
+  <section class="band head">
+    <Pointed lines={[{ text: "Try Ori", words: [] }]}>
+      <p class="lead">Two commands install Ori, and a third one compiles your first program.</p>
+    </Pointed>
+    <dl class="facts">
+      <div>
+        <dt>System</dt>
+        <dd>
+          <span class="whole">x86-64</span> Linux with glibc 2.34 or newer: Ubuntu 22.04, Debian 12, Fedora 35, or anything later.{" "}
+          <Until version="1.0.0">There is no plan yet for macOS, Windows or ARM.</Until>
+        </dd>
+      </div>
+      <div>
+        <dt>Rust</dt>
+        <dd>
+          {speed.rustc}, the version that Ori’s front end comes from. Ori doesn’t support anything that later versions added, and there is no
+          plan yet to move to one. <a href="https://rustup.rs">rustup</a> installs the libraries that Ori needs.
+        </dd>
+      </div>
+      <div>
+        <dt>C compiler</dt>
+        <dd>Not needed for the programs on this site</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band step rows">
+    <h2>Install Ori</h2>
+    <div class="flow">
+      <Code is="commands" text={`rustup toolchain install ${speed.rustc} --profile minimal\ncurl -fsSL https://ori-lang.com/install.sh | sh`} />
+      <p>
+        If your shell can’t find <code>ori</code>, log out and back in. On a fresh Ubuntu or Debian, that is enough. Elsewhere, add this line to
+        your shell’s startup file, such as <code>~/.bashrc</code>, and open a new terminal:
+      </p>
+      <Code is="script" text={'export PATH="$HOME/.local/bin:$PATH"'} />
+    </div>
+    <div class="flow">
+      <p>
+        The script downloads the release from <a class="whole" href={REPOSITORY}>{new URL(REPOSITORY).host + new URL(REPOSITORY).pathname}</a>, which is
+        also where Ori’s source code lives. It verifies the checksum and puts <code>ori</code> into <code>~/.local/bin</code>. It changes nothing else.
+      </p>
+    </div>
+    <div class="more flow">
+      <details class="flow">
+        <summary>Read the script</summary>
+        <Code is="script" text={install.trim()} />
+      </details>
+      <details class="flow">
+        <summary>Install Ori without the script</summary>
+        <Code
+          is="commands"
+          text={`curl -fsSLO ${load}/${folder}.tar.gz\ncurl -fsSLO ${load}/SHA256SUMS\nsha256sum --check --ignore-missing SHA256SUMS\ntar -xf ${folder}.tar.gz\ninstall -Dt ~/.local/bin ${folder}/bin/ori\nori -vV`}
+        />
+        <p>
+          The third command says <code>OK</code> if the checksum is right. The fifth one installs the same file as the script.
+        </p>
+        <p>These files were built by GitHub from the source code of this version. You can verify that with GitHub’s own tool:</p>
+        <Code is="commands" text={`gh attestation verify ${folder}.tar.gz --repo ${new URL(REPOSITORY).pathname.slice(1)}`} />
+      </details>
+    </div>
+  </section>
+
+  <section class="band step rows">
+    <h2>Write a program</h2>
+    <Code text={fibonacci.program.trim()} />
+    <div class="flow">
+      <p>Save this as <code>fibonacci.rs</code>. It computes the eighth Fibonacci number.</p>
+      <p>
+        <Until version="0.15.0">
+          Ori doesn’t support the standard library yet. So the first lines leave it out, and the program starts at C’s <code>main</code>
+          instead of Rust’s.
+        </Until>
+      </p>
+    </div>
+  </section>
+
+  <section class="band step rows">
+    <h2>Compile it and run it</h2>
+    <div class="flow">
+      <Code is="commands" text={`${command} fibonacci.rs\n./fibonacci\necho $?`} says={String(fibonacci.status)} />
+      <ForRustc file="fibonacci.rs" />
+    </div>
+    <div class="flow">
+      <p>
+        The program prints nothing. The return value of <code>main</code> becomes its exit code, which <code>echo $?</code> shows.
+      </p>
+      <p>
+        <Until version="0.3.0">
+          The command is this long because Ori can’t print a panic message yet when a runtime check fails, such as on an overflow. So you
+          have to opt in to programs that abort without one. The option for that is unstable in rustc, too.
+        </Until>
+      </p>
+    </div>
+  </section>
+
+  <section class="band">
+    <h2>A program that prints something</h2>
+    <div class="beside rows">
+      <Code text={letters.source.trim()} />
+      <div class="flow">
+        <p>
+          <Until version="0.15.0">There is no <code>println!</code> yet.</Until> But a program can call functions from the C library. This one prints
+          one letter at a time: <code>{letters.outcome === "runs" && letters.prints.trim()}</code>
+        </p>
+        <p>
+          <code>safe</code> marks <code>putchar</code> as safe to call, so the calls need no <code>unsafe</code> block. All of this is ordinary
+          Rust. Ori adds nothing to the language.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band flow">
+    <h2>Your own programs</h2>
+    <p>
+      <strong><Until version="0.16.0">Ordinary projects won’t build with Ori before 0.16.0.</Until></strong> They need the standard library and
+      crates, and both <a href="/roadmap/">come late in the plan</a>. <Until version="0.15.0">Ordinary <code>no_std</code> crates won’t build
+      any sooner, because even <code>core</code> is missing until 0.15.0.</Until>
+    </p>
+    <p>
+      <a href="/examples/">What works</a> shows what a program can use today. If a language feature is missing, Ori stops with an error
+      that points at the code that needs it. Some
+      other differences cause no error. Here is <a href="/examples/#silent">what Ori doesn’t tell you</a>.
+    </p>
+    <p>
+      <Until version={cargo.comes}>
+        You call <code>ori</code> like <code>rustc</code>. Support for Cargo is planned for {cargo.comes}, at first only for projects that use no
+        other crate, not even <code>core</code>.
+      </Until>
+    </p>
+    <p>
+      If a program doesn’t behave as it does with rustc, that’s a bug. <a href={`${REPOSITORY}/issues`}>Please report it.</a> For
+      questions and ideas, there are <a href={`${REPOSITORY}/discussions`}>the discussions on GitHub</a>.
+    </p>
+  </section>
+
+  <section class="band flow" id="source">
+    <h2>Build Ori from source</h2>
+    <Code is="commands" text={`git clone --depth 1 ${REPOSITORY}\ncd ori-lang/compiler\ncargo run --locked -p ori_dist -- ../ori`} />
+    <p>
+      This is how the downloads are built, and the Ori that was <a href="/speed/">measured</a>. The command builds Ori, records a profile of it
+      while it compiles, and builds it again, optimized with that profile.
+    </p>
+    <p>
+      A plain build finishes much sooner. But the compiler that you get, <code>target/release/ori</code>, takes about {slower} times as long
+      as the downloaded one to compile a small program. <a href="/speed/#plain-build">What else gets slower</a>
+    </p>
+    <Code is="commands" text="cargo build --release" />
+    <p>For both, you need a C compiler, <code>make</code> and rustup, which fetches Rust {speed.rustc} by itself.</p>
+  </section>
+</Page>
+
+<style>
+  .facts {
+    margin-top: 2.5rem;
+  }
+
+  .head .facts {
+    gap: 1rem;
+  }
+
+  /* Each step has its number on the line. */
+  .step {
+    counter-increment: step;
+  }
+
+  .step > h2::before {
+    content: counter(step);
+  }
+
+  /* What to do, and beside it, what there is to know about it. */
+  .step {
+    --apart: 1.25rem;
+    grid-template-columns: minmax(0, 43rem) minmax(0, 1fr);
+    column-gap: var(--gap);
+    align-items: start;
+  }
+
+  .step > h2 {
+    grid-column: 1 / -1;
+    margin-bottom: 0.5rem;
+  }
+
+  .step > :nth-child(3) {
+    color: var(--soft);
+  }
+
+  /* What not everybody wants to read has long lines. */
+  .more {
+    grid-column: 1 / -1;
+  }
+
+  .beside {
+    --apart: 1.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--gap);
+    align-items: start;
+  }
+
+  .flow > :global(pre) {
+    max-width: 43rem;
+  }
+
+  .more > .flow > :global(pre) {
+    max-width: 52rem;
+  }
+
+  @media (max-width: 77rem) {
+    .step,
+    .beside {
+      grid-template-columns: minmax(0, 43rem);
+    }
+  }
+</style>

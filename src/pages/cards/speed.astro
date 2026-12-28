@@ -1,0 +1,41 @@
+---
+import Early from "../../components/Early.astro";
+import Small from "../../components/Small.astro";
+import { inDebug } from "../../data/against.ts";
+import { OURS, THEIRS } from "../../data/builds.ts";
+import { speed } from "../../data/data.ts";
+import Card from "../../layouts/Card.astro";
+import { part } from "../../words.ts";
+
+const { ours, theirs, times } = inDebug(speed.small.figures["compile.clean.clock"]!);
+---
+
+<Card title="How fast Ori is">
+  <h1>Small programs build in {part(Number(times))} of the time</h1>
+  <p>{ours} with Ori, {theirs} with rustc, both in debug mode (median of {speed.small.programs.length})</p>
+  <Early />
+  <div><Small builds={[OURS, THEIRS]} /></div>
+</Card>
+
+<style>
+  h1 {
+    margin-top: 30px;
+    font-size: 54px;
+    text-wrap: balance;
+  }
+
+  h1 ~ :global(p) {
+    max-width: none;
+    margin-top: 8px;
+    color: var(--text);
+    font-size: 27px;
+    line-height: 1.35;
+  }
+
+  div {
+    --letters: 23px;
+    --high: 176px;
+    --wide: 5px;
+    margin-top: 18px;
+  }
+</style>

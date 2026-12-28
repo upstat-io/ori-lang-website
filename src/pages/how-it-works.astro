@@ -1,0 +1,467 @@
+---
+import Code from "../components/Code.astro";
+import Contents from "../components/Contents.astro";
+import Decision from "../components/Decision.astro";
+import Graph from "../components/Graph.astro";
+import Machine from "../components/Machine.astro";
+import Pointed from "../components/Pointed.astro";
+import Until from "../components/Until.astro";
+import Way from "../components/Way.astro";
+import { command, decisions, newest, paper, picture, speed } from "../data/data.ts";
+import { Meaning } from "../graph/graph.ts";
+import Page from "../layouts/Page.astro";
+import { SOURCE } from "../places.ts";
+
+const variables = (name: string) => new Meaning(picture(name).graph).variables;
+const fibonacci = picture("fibonacci");
+
+/** Who described such graphs, and who showed what they can hold. */
+const [described, proved] = [paper("1912.05036"), paper("2693261")];
+
+/** The arrays of a small graph, one for each property of its nodes. */
+const combine = picture("combine");
+const { nodes } = combine.graph;
+const bytes = new TextEncoder().encode(combine.source);
+const text = ([from, to]: [number, number]) => new TextDecoder().decode(bytes.slice(from, to));
+const columns = [
+  { name: "operation", cells: nodes.map(({ op }) => op) },
+  { name: "takes", cells: nodes.map(({ inputs }) => (inputs ?? []).join(", ")) },
+  { name: "gives", cells: nodes.map(({ outputs }) => outputs.join(", ")) },
+  { name: "comes from", cells: nodes.map(({ source }) => (source ? text(source) : "")) },
+];
+
+/** What everybody asks first, and then the questions about the graph and the builds. */
+const FIRST = "Why isn't Ori a backend for rustc, like Cranelift?";
+const [asked, others] = [decisions.filter(({ title }) => title === FIRST), decisions.filter(({ title }) => title !== FIRST)];
+if (asked.length !== 1) throw new Error(`no question of the design is called ${FIRST}`);
+
+/** The parts of this page, by which somebody can point to them. */
+const PARTS = [
+  { id: "reading", title: "How to read a graph" },
+  { id: "function", title: "One function from start to finish" },
+  { id: "columns", title: "The graph is stored in columns" },
+  { id: "rustc", title: "What comes from rustc" },
+  { id: "stay", title: "A compiler that keeps running" },
+  { id: "why", title: "Why it is built this way" },
+] as const;
+---
+
+<Page
+  title="How Ori works"
+  description="How a Rust function becomes a graph and then machine code in Ori, shown on real functions, with the reasons behind the design."
+>
+  <section class="band head">
+    <Pointed lines={[{ text: "How Ori works", words: ["works"] }]}>
+      <p slot="works" class="lead">
+        rustc translates a program into one intermediate form after another on its way to machine code. Ori shares the first few, up to type
+        checking. Then it turns each function into a single graph and generates machine code straight from that.
+      </p>
+    </Pointed>
+    <div class="map">
+      <Way>
+        <Fragment slot="shared">
+          <h2>What both do first</h2>
+          <p>
+            The source is split into tokens and parsed into a syntax tree. Macros are expanded, names are resolved, and the tree is lowered to HIR,
+            rustc’s simplified form of it, which is then type checked. For this part, the front end, Ori uses rustc’s code, with <a href="#rustc">some changes</a>.
+          </p>
+        </Fragment>
+        <Fragment slot="theirs">
+          <h2>What rustc does next</h2>
+          <p>
+            THIR makes explicit everything that the source leaves implicit. MIR breaks that down into a control flow graph of simple statements, on
+            which rustc checks borrows. MIR then becomes LLVM IR, which LLVM turns into machine code.
+          </p>
+        </Fragment>
+        <Fragment slot="ours">
+          <h2>What Ori does instead</h2>
+          <p>
+            It builds the graph and uses it to check that every variable is initialized before it is read. Then it schedules the operations, assigns
+            each value a register or a stack slot, and emits the instructions.{" "}
+            <Until version="0.2.0">Ori doesn’t check borrows or optimize yet. Both <a href="/roadmap/#language">are planned</a>, on the same graph.</Until>
+          </p>
+        </Fragment>
+        <Fragment slot="end">
+          <h2>What comes last</h2>
+          <p>
+            The machine code is linked into an executable. Ori links simple programs itself. For anything else, such as a library of your own, it
+            calls the system’s linker through <code>cc</code>.
+          </p>
+        </Fragment>
+      </Way>
+    </div>
+    <Contents parts={PARTS} />
+  </section>
+
+  <section class="band" id="reading">
+    <h2>How to read a graph</h2>
+    <p class="under">Each line is a value, and each box is an operation. All of these graphs were made by Ori {newest.id}.</p>
+    <div class="reading rows">
+      <div class="flow">
+        <h3>It shows what depends on what</h3>
+        <p>
+          An operation needs the values on the lines that lead to it, and nothing else. The two multiplications don’t depend on each other. So
+          the graph doesn’t say which comes first, and Ori can choose.
+        </p>
+      </div>
+      <div class="shown">
+        <Code text={combine.source} variables={variables("combine")} />
+        <Graph of={combine} label="Four lines a, b, c and d. a and b lead to a multiplication, c and d to another one, and both results to an addition." />
+      </div>
+
+      <div class="flow">
+        <h3>An <code>if</code> contains both of its branches</h3>
+        <p>
+          It is one box, with a region inside for each branch. The line that ends at <code>if</code> decides which of them runs. Only one value
+          comes out, so you can see where the branches split and where they join again.
+        </p>
+      </div>
+      <div class="shown">
+        <Code text={picture("larger").source} variables={variables("larger")} />
+        <Graph of={picture("larger")} label="a and b lead to a comparison, whose result decides which of two regions of an if runs. One passes on a, the other one b." />
+      </div>
+
+      <div class="flow">
+        <h3>Side effects stay in order</h3>
+        <p>
+          Printing is a side effect, so it has to happen in the right order. The dashed line, called the state edge, enforces that order. Every operation with a
+          side effect takes it as an input and passes it on. That line alone says that <code>h</code> comes before <code>i</code>.
+        </p>
+      </div>
+      <div class="shown">
+        <Code text={picture("greet").source} />
+        <Graph of={picture("greet")} label="Two calls of putchar, one with h and one with i, joined by the dashed line of the state." />
+      </div>
+
+      <div class="flow">
+        <h3>A loop is a box, too</h3>
+        <p>
+          The region inside it is the loop’s body. The values that leave it are fed back in at its start for the next iteration, as long as the
+          value on the line back to <code>loop</code> is true. The box called <code>stop</code> aborts the program. In Rust, <code>a % b</code>{" "}
+          panics if <code>b</code> is zero, so that check is part of the graph, too.
+        </p>
+      </div>
+      <Code text={picture("gcd").source} variables={variables("gcd")} />
+      <div class="shown long">
+        <Graph of={picture("gcd")} label="A loop with the lines a and b. In it an if on whether b is not 0, and in that a check for 0 that can stop the program, and a division whose remainder becomes the new b." />
+      </div>
+    </div>
+    <dl class="facts names">
+      <div>
+        <dt>This kind of graph isn’t new</dt>
+        <dd>
+          In the literature, it is called an RVSDG, short for Regionalized Value State Dependence Graph. An <code>if</code> is a gamma node there,
+          a loop a theta node, and a function a lambda node. The papers to read
+          are <a href={described.url}>{described.title}</a> ({described.year}) and, on turning any control flow into such a graph and
+          back, <a href={proved.url}>{proved.title}</a> ({proved.year}).
+        </dd>
+      </div>
+      <div>
+        <dt>What Ori does differently</dt>
+        <dd>
+          In the papers, every value that a region uses is passed into it as an argument. In Ori, a region can use everything around
+          it. <a href="#why">Why it is built this way</a> explains what this gains and costs, and answers the other questions behind the design.
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="band" id="function">
+    <h2>One function from start to finish</h2>
+    <p class="under">
+      This one computes a Fibonacci number. Look for <code>a = b</code> in the graph: there is no box for it. The line for <code>b</code> simply
+      continues as <code>a</code>. All that is left to do in each iteration is a comparison, an addition and a subtraction.
+    </p>
+    <div class="way">
+      <div>
+        <p class="label">What you write</p>
+        <Code text={fibonacci.source} variables={variables("fibonacci")} />
+      </div>
+      <div>
+        <p class="label">What the processor gets</p>
+        <Machine of={fibonacci} />
+      </div>
+      <div class="graph-of">
+        <p class="label">What Ori turns it into</p>
+        <div>
+          <Graph
+            of={fibonacci}
+            label="The graph of the function fibonacci: a loop, in it an if on whether n is greater than 0, and in that a subtraction and an addition. Each variable is a line."
+          />
+        </div>
+        <p class="soft small">
+          In the machine code, a register has the color of the variable that it holds.{" "}
+          <Until version="0.2.0">
+            Some instructions only copy a value from one register to another. An optimizing compiler would remove those, but Ori doesn’t
+            optimize yet.
+          </Until>{" "}
+          Overflow checks are off here, as in a release build.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="columns">
+    <h2>The graph is stored in columns</h2>
+    <div class="stored rows">
+      <div class="flow">
+        <p>
+          Every node has a number, and every property is an array with one entry for each number. This is the function <code>combine</code> from
+          above. Its parameters are the values 0 to 3, and 4 is the state, which orders all side effects.
+        </p>
+        <p>
+          A pass that only needs the operations reads only that column. Nodes refer to each other by number, not by pointer. With <code>-C save-temps</code>, Ori writes the
+          arrays to a file just as they are in memory, so nothing has to parse it. The graphs on this page come from such files.
+        </p>
+      </div>
+      <table>
+        <thead>
+          <tr><th scope="col">number</th>{columns.map(({ name }) => <th scope="col">{name}</th>)}</tr>
+        </thead>
+        <tbody>
+          {
+            nodes.map((_, at) => (
+              <tr>
+                <th scope="row">{at}</th>
+                {columns.map(({ cells }) => (
+                  <td>
+                    <code>{cells[at]}</code>
+                  </td>
+                ))}
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band flow" id="rustc">
+    <h2>What comes from rustc</h2>
+    <p>
+      The parser, macro expansion, name resolution, type checking and trait solving come from rustc {speed.rustc}. Ori contains no MIR, no LLVM
+      and none of the code that works on them.
+    </p>
+    <p>
+      The code from rustc has been changed, above all to do more work in parallel and to skip work that isn’t needed. For example,
+      the type checker no longer looks for a trait when an operator is used on plain numbers. <a
+        href={`${SOURCE}/compiler/frontend/PROVENANCE.md`}>PROVENANCE.md</a> lists these changes.
+    </p>
+    <p>The graph, the checks on it, the code generator and the linker are Ori’s own.</p>
+  </section>
+
+  <section class="band flow" id="stay">
+    <h2>A compiler that keeps running</h2>
+    <p>
+      Ori can stay in memory after a build and wait for the next one. Started like this, it builds again each time you press Enter:
+    </p>
+    <Code is="commands" text={`${command} --stay program.rs`} />
+    <p>
+      If only the body of one function has changed, it rebuilds that function and nothing else. So the size of the program hardly matters.
+    </p>
+    <p>
+      <Until version="0.5.0">
+        This is a prototype. The option <code>--stay</code> is unstable, so Ori refuses it
+        without <code>RUSTC_BOOTSTRAP=1</code> and <code>-Z unstable-options</code>. No build tool uses it yet, and after many kinds of changes it
+        still rebuilds everything.
+      </Until>{" "}
+      <a href={`${SOURCE}/compiler/design/staying.md`}>How it works, what it costs, and what it can’t do</a>
+    </p>
+  </section>
+
+  <section class="band" id="why">
+    <h2>Why it is built this way</h2>
+    <p class="under">These are the questions behind the design. Open one to see the alternatives, and the arguments against the answer.</p>
+    <div>{[...asked, ...others].map((decision) => <Decision {...decision} />)}</div>
+  </section>
+</Page>
+
+<style>
+  .map {
+    margin-top: 2.75rem;
+  }
+
+  /* They are titles of parts of one drawing, and not of parts of the page. */
+  .map h2 {
+    margin-bottom: 0.35rem;
+    font-size: 1.1875rem;
+  }
+
+  .under {
+    margin-bottom: 2.25rem;
+  }
+
+  /* What there is to see in a graph, and below it, the code and the graph that Ori turns it into. */
+  .reading {
+    --apart: 1.25rem;
+  }
+
+  .reading > .flow > p {
+    margin-top: 0.5rem;
+  }
+
+  .reading > .shown + .flow {
+    margin-top: 2.5rem;
+  }
+
+  .shown {
+    display: grid;
+    grid-template-columns: minmax(0, 30rem) minmax(0, 1fr);
+    gap: 1.5rem var(--gap);
+    align-items: center;
+  }
+
+  .shown > :global(div) {
+    max-width: 100%;
+  }
+
+  .reading > :global(pre) {
+    width: fit-content;
+    min-width: min(100%, 30rem);
+  }
+
+  .shown.long {
+    display: block;
+  }
+
+  .names {
+    margin-top: 3.5rem;
+  }
+
+  .way {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem var(--gap);
+    align-items: start;
+  }
+
+  .way .label {
+    margin-bottom: 0.75rem;
+  }
+
+  .graph-of > .soft {
+    margin-top: 1.25rem;
+  }
+
+  /* The graph is the widest of the three, and stands beside the other two. */
+  @media (min-width: 77rem) {
+    .way {
+      grid-template-columns: 23rem minmax(0, 1fr);
+    }
+
+    .graph-of {
+      grid-area: 1 / 2 / span 2;
+    }
+  }
+
+  @media (max-width: 76.99rem) {
+    .graph-of {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+
+  .stored {
+    --apart: 1.75rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 34rem);
+    column-gap: var(--gap);
+    align-items: start;
+  }
+
+  /* Each column is an array, so it is the columns that are set apart, and not the lines. */
+  table {
+    width: 100%;
+    max-width: 40rem;
+  }
+
+  th,
+  td {
+    padding: 0.5rem 1rem;
+    border-inline: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+
+  thead th {
+    border-bottom: var(--stroke) solid var(--copper);
+    color: var(--copper-light);
+    font: 400 0.875rem/1.4 var(--code);
+    font-stretch: 75%;
+  }
+
+  thead th:first-child {
+    border-bottom-color: transparent;
+    color: var(--soft);
+  }
+
+  tr > th:first-child {
+    padding-left: 0;
+    border-left: 0;
+    color: var(--soft);
+  }
+
+  tr > :last-child {
+    border-right: 0;
+  }
+
+  @media (max-width: 64rem) {
+    .stored {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 62rem) {
+    .shown {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 30rem) {
+    th,
+    td {
+      padding-inline: 0.4rem;
+      font-size: 0.9375rem;
+    }
+
+    thead th {
+      font-size: 0.75rem;
+    }
+
+    tr > :last-child {
+      padding-right: 0;
+      white-space: normal;
+    }
+
+    td:last-child > code {
+      white-space: normal;
+    }
+  }
+
+  /* A phone needs all of its width for this one. */
+  @media (max-width: 46rem) {
+    .long > :global(div) {
+      max-width: none;
+    }
+
+    .long :global(svg) {
+      margin-inline: auto;
+    }
+  }
+
+  @media (max-width: 56rem) {
+    .way {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .way > div {
+      grid-row: auto;
+    }
+
+    .graph-of {
+      order: 1;
+    }
+
+    .way > :nth-child(2) {
+      order: 2;
+    }
+  }
+</style>

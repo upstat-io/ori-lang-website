@@ -1,0 +1,55 @@
+---
+import "../styles/graph.css";
+import type { Picture } from "../data/data.ts";
+import { draw } from "../graph/draw.ts";
+
+/** The drawing of a function's graph. Where there is little room to the side, it runs downwards. */
+interface Props {
+  of: Picture;
+  /** What there is to see, for somebody who does not see it. */
+  label: string;
+}
+const { of, label } = Astro.props;
+/** A small drawing is shown larger than it is, up to where its letters are as large as those of the text. */
+const LARGER = 1.2;
+const [right, down] = [draw(of.graph, "right", label), draw(of.graph, "down", label)];
+/** A tablet still shows the whole of a drawing that is less wide than this. */
+const TABLET = 660;
+/** And a phone nearly all of one that is less wide than this. A larger one gets smaller there, so its letters begin larger. */
+const PHONE = 400;
+---
+
+<div class:list={["right", { large: right.width > TABLET }]} style={`--width:${Math.ceil(right.width * (right.width > TABLET ? 1 : LARGER))}px`} set:html={right.svg} />
+<div class:list={["down", { large: right.width > TABLET, dense: down.width > PHONE }]} style={`--width:${Math.ceil(down.width)}px`} set:html={down.svg} />
+
+<style>
+  .right > :global(svg) {
+    width: var(--width);
+  }
+
+  .down {
+    display: none;
+    /* Where the page is less wide than the drawing, that takes some of the room beside the page. */
+    margin-inline: calc(-1 * clamp(0px, (var(--width) - 100%) / 2, 0.75rem));
+  }
+
+  @media (max-width: 62rem) {
+    .right.large {
+      display: none;
+    }
+
+    .down.large {
+      display: block;
+    }
+  }
+
+  @media (max-width: 46rem) {
+    .right {
+      display: none;
+    }
+
+    .down {
+      display: block;
+    }
+  }
+</style>

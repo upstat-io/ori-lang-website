@@ -1,0 +1,162 @@
+---
+/** What came of many tasks: each of them is a square, and what each kind of square means stands below, with how many there are. */
+interface Props {
+  title: string;
+  groups: { many: number; says: string; kind: "runs" | "refused" | "other" | "none"; to?: string }[];
+}
+const { title, groups } = Astro.props;
+const all = groups.reduce((sum, { many }) => sum + many, 0);
+
+/** In the units of the drawing: how far it is from one square to the next, and how wide each is. */
+const STEP = 10;
+const WIDE = 6.8;
+const square = (x: number, y: number, inset: number): string => {
+  const wide = WIDE - 2 * inset;
+  return `M${x * STEP + inset} ${y * STEP + inset}h${wide}v${wide}h-${wide}z`;
+};
+/** How much smaller a square is than the place that it has: one that is only drawn as a frame, and one for what is not there at all. */
+const INSETS = { runs: 0, refused: 0, other: 0.5, none: 2.4 };
+const drawings = [
+  { kind: "wide", columns: 60 },
+  { kind: "narrow", columns: 30 },
+].map(({ kind, columns }) => {
+  const rows = Math.ceil(all / columns);
+  const paths = groups.map(({ kind, many }, group) => {
+    const before = groups.slice(0, group).reduce((sum, { many }) => sum + many, 0);
+    return { kind, d: Array.from({ length: many }, (_, nth) => square((before + nth) % columns, Math.floor((before + nth) / columns), INSETS[kind])).join("") };
+  });
+  return { kind, box: `0 0 ${columns * STEP - (STEP - WIDE)} ${rows * STEP - (STEP - WIDE)}`, paths };
+});
+---
+
+<div class="tasks">
+  <p class="label">{title}</p>
+  {
+    drawings.map(({ kind, box, paths }) => (
+      <svg class={kind} viewBox={box} aria-hidden="true">
+        {paths.map(({ kind, d }) => <path class={kind} d={d} />)}
+      </svg>
+    ))
+  }
+  <ul>
+    {
+      groups.map(({ many, says, to, kind }) => (
+        <li>
+          <strong>
+            <svg viewBox={`0 0 ${WIDE} ${WIDE}`} aria-hidden="true">
+              <path class={kind} d={square(0, 0, INSETS[kind])} />
+            </svg>
+            {many}
+          </strong>
+          {to ? <a href={to}>{says}</a> : <span>{says}</span>}
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .label {
+    max-width: none;
+    margin-bottom: 1rem;
+  }
+
+  /* On paper, the squares stay with what they mean. */
+  @media print {
+    .tasks {
+      break-inside: avoid;
+    }
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .narrow {
+    display: none;
+  }
+
+  path {
+    fill: none;
+  }
+
+  .runs {
+    fill: var(--copper);
+  }
+
+  /* So many full squares beside each other are a field, which steps back behind the golden ones. */
+  .refused {
+    fill: color-mix(in srgb, var(--other) 88%, var(--ground));
+  }
+
+  .other {
+    stroke: var(--other);
+  }
+
+  .none {
+    fill: var(--other);
+  }
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem var(--gap);
+    margin-top: 1.75rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    line-height: 1.4;
+  }
+
+  strong {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.4rem;
+    font: 400 1.75rem/1 var(--code);
+    letter-spacing: var(--track);
+  }
+
+  li:first-child > strong {
+    color: var(--copper-light);
+  }
+
+  strong > svg {
+    width: 0.95rem;
+  }
+
+  @media (max-width: 64rem) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .wide {
+      display: none;
+    }
+
+    .narrow {
+      display: block;
+    }
+
+    ul {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: 5.75rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    strong {
+      margin: 0;
+      font-size: 1.375rem;
+    }
+  }
+</style>

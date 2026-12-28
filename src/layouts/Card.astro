@@ -1,0 +1,62 @@
+---
+import Mark from "../components/Mark.astro";
+import { faces } from "./faces.ts";
+import "../styles/colours.css";
+import "../styles/base.css";
+
+/** A page that is only there to become a picture, the one that stands beside a shared link. */
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <style is:inline set:html={faces}></style>
+  </head>
+  <body>
+    <header><Mark /><span>ori-lang.com</span></header>
+    <slot />
+  </body>
+</html>
+
+<style>
+  /* The gutter and its line are on the picture as well. */
+  body {
+    --edge: 0px;
+    --gutter: 118px;
+    --indent: 38px;
+    position: relative;
+    height: 630px;
+    padding: 40px 50px 0 156px;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 118px;
+    border-left: 1px solid var(--rule-strong);
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  header > :global(.mark) {
+    font-size: 44px;
+  }
+
+  header > span:last-child {
+    color: var(--soft);
+    font: 400 24px/1 var(--code);
+    font-stretch: 75%;
+  }
+</style>

@@ -1,10 +1,4 @@
-node_modules/
-dist/
-.astro/
-src/wasm/
-playground-wasm/target/
-playground-wasm/pkg/
-
-# Session scratch trees — transient work product, never tracked
-scratch/
-scratchpad/
+# What is built, and what it is built with
+/.astro/
+/dist/
+/node_modules/

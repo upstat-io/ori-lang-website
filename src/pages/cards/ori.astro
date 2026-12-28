@@ -1,0 +1,56 @@
+---
+import Early from "../../components/Early.astro";
+import Measured from "../../components/Measured.astro";
+import Pointed from "../../components/Pointed.astro";
+import { speed } from "../../data/data.ts";
+import Card from "../../layouts/Card.astro";
+---
+
+<Card title="Ori, a Rust compiler made for fast builds">
+  <main>
+    <Pointed
+      lines={[
+        { text: "A Rust compiler", words: [] },
+        { text: "made for fast builds", words: ["fast"] },
+      ]}
+      measured="fast"
+    >
+      <Fragment slot="fast"><Measured figure={speed.small.figures["compile.clean.clock"]!} long={4} /></Fragment>
+      <div>
+        <p>A clean build, median of {speed.small.programs.length} small programs</p>
+        <Early />
+      </div>
+    </Pointed>
+  </main>
+</Card>
+
+<style>
+  main {
+    margin-top: 80px;
+  }
+
+  /* The title is as large as it can be while the longer time still fits beside it, with the shorter one as long as its word. */
+  main :global(.pointed) {
+    --size: 58px;
+  }
+
+  main :global(.bar) {
+    height: 16px;
+  }
+
+  main :global(.says) {
+    font-size: 25px;
+  }
+
+  main :global(.says strong) {
+    font-size: 28px;
+  }
+
+  main div > :global(p) {
+    max-width: none;
+    margin-top: 20px;
+    color: var(--text);
+    font-size: 27px;
+    line-height: 1.35;
+  }
+</style>

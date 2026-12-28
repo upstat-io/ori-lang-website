@@ -1,0 +1,17 @@
+---
+import { isBefore, newest } from "../data/data.ts";
+
+/**
+ * Something that is true until a version comes. From then on the site cannot be built, until somebody has written what is
+ * true instead.
+ */
+interface Props {
+  version: string;
+}
+const { version } = Astro.props;
+if (!isBefore(newest.id, version)) {
+  throw new Error(`since ${version} this is no longer true: ${await Astro.slots.render("default")}`);
+}
+---
+
+<slot />

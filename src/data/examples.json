@@ -1,0 +1,1464 @@
+{
+  "ori": "0.1.0",
+  "command": "RUSTC_BOOTSTRAP=1 ori --edition 2024 -Z unstable-options -C panic=immediate-abort",
+  "head": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n",
+  "rustc": {
+    "command": "rustc --edition 2024 -C panic=abort",
+    "adds": "unsafe extern \"C\" {\n    safe fn abort() -> !;\n}\n\n#[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    abort()\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn rust_eh_personality() {}\n"
+  },
+  "examples": [
+    {
+      "name": "recursion",
+      "title": "Functions and recursion",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn factorial(n: i32) -> i32 {\n    if n == 0 {\n        return 1;\n    }\n    n * factorial(n - 1)\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    factorial(5)\n}\n",
+      "named": "recursion",
+      "outcome": "runs",
+      "status": 120,
+      "prints": ""
+    },
+    {
+      "name": "integers",
+      "title": "8-bit to 64-bit integers",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let large: u64 = 1 << 40;\n    let small = (large >> 37) as u8;\n    let less: i16 = -7 / 2;\n    (small | 0b0011) as i32 - less as i32\n}\n",
+      "named": "integers",
+      "outcome": "runs",
+      "status": 14,
+      "prints": ""
+    },
+    {
+      "name": "loops",
+      "title": "Loops, labels and `break` with a value",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n/// The least common multiple of 2 to 6.\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let mut n = 0;\n    'next: loop {\n        n += 1;\n        let mut divisor = 2;\n        while divisor <= 6 {\n            if n % divisor != 0 {\n                continue 'next;\n            }\n            divisor += 1;\n        }\n        break n;\n    }\n}\n",
+      "named": "labels",
+      "outcome": "runs",
+      "status": 60,
+      "prints": ""
+    },
+    {
+      "name": "methods",
+      "title": "Traits and methods, without generics",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\ntrait Digits {\n    fn digits(self) -> i32;\n}\n\nimpl Digits for u32 {\n    fn digits(self) -> i32 {\n        if self < 10 {\n            return 1;\n        }\n        1 + (self / 10).digits()\n    }\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    1_000_000_u32.digits()\n}\n",
+      "named": "traits",
+      "outcome": "runs",
+      "status": 7,
+      "prints": ""
+    },
+    {
+      "name": "macros",
+      "title": "Macros",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nmacro_rules! sum {\n    () => { 0 };\n    ($first:expr $(, $rest:expr)*) => {\n        $first + sum!($($rest),*)\n    };\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    sum!(20, 10, 9, 3)\n}\n",
+      "named": "`macro_rules!`",
+      "outcome": "runs",
+      "status": 42,
+      "prints": ""
+    },
+    {
+      "name": "modules",
+      "title": "Modules and `cfg`",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nmod machine {\n    #[cfg(target_pointer_width = \"64\")]\n    pub fn bits() -> i32 {\n        64\n    }\n\n    #[cfg(target_pointer_width = \"32\")]\n    pub fn bits() -> i32 {\n        32\n    }\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    machine::bits()\n}\n",
+      "named": "modules",
+      "outcome": "runs",
+      "status": 64,
+      "prints": ""
+    },
+    {
+      "name": "letters",
+      "title": "Characters and C functions",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {\n    safe fn putchar(c: i32) -> i32;\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let mut c = 'a';\n    while c <= 'e' {\n        putchar(c as i32);\n        c = (c as u8 + 1) as char;\n    }\n    putchar('\\n' as i32);\n    0\n}\n",
+      "named": "C libraries",
+      "outcome": "runs",
+      "status": 0,
+      "prints": "abcde\n"
+    },
+    {
+      "name": "overflow",
+      "title": "Overflow aborts the program",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let mut n: u8 = 1;\n    while n > 0 {\n        n *= 2;\n    }\n    n as i32\n}\n",
+      "outcome": "runs",
+      "status": -4,
+      "prints": ""
+    },
+    {
+      "name": "types",
+      "title": "Type errors",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn double(n: i32) -> i32 {\n    n * 2\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let wide: i64 = 21;\n    double(wide)\n}\n",
+      "outcome": "wrong",
+      "says": "error[E0308]: mismatched types\n  --> types.rs:14:12\n   |\n14 |     double(wide)\n   |     ------ ^^^^ expected `i32`, found `i64`\n   |     |\n   |     arguments to this function are incorrect\n   |\nnote: function defined here\n  --> types.rs:7:4\n   |\n 7 | fn double(n: i32) -> i32 {\n   |    ^^^^^^ ------\nhelp: you can convert an `i64` to an `i32` and panic if the converted value doesn't fit\n   |\n14 |     double(wide.try_into().unwrap())\n   |                ++++++++++++++++++++\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0308`.\n"
+    },
+    {
+      "name": "unset",
+      "title": "Uninitialized variables",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let answer: i32;\n    if 6 * 7 == 42 {\n        answer = 42;\n    }\n    answer\n}\n",
+      "outcome": "wrong",
+      "says": "error[E0381]: used binding `answer` is possibly-uninitialized\n  --> unset.rs:13:5\n   |\n 9 |     let answer: i32;\n   |         ------ binding declared here but left uninitialized\n10 |     if 6 * 7 == 42 {\n   |        ----------- if this `if` condition is `false`, `answer` is not initialized\n11 |         answer = 42;\n12 |     }\n   |      - an `else` arm might be missing here, initializing `answer`\n13 |     answer\n   |     ^^^^^^ `answer` used here but it is possibly-uninitialized\n   |\n   = note: when checking initialization, the compiler describes possible control-flow paths without evaluating whether branch conditions can actually have the values shown\n\nerror: aborting due to 1 previous error\n\nFor more information about this error, try `rustc --explain E0381`.\n"
+    },
+    {
+      "name": "structs",
+      "title": "Structs",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nstruct Point {\n    x: i32,\n    y: i32,\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let point = Point { x: 3, y: 4 };\n    point.x * point.x + point.y * point.y\n}\n",
+      "named": "structs",
+      "comes": "0.2.0",
+      "outcome": "refused",
+      "says": "error: ori does not support structs yet\n  --> structs.rs:14:17\n   |\n14 |     let point = Point { x: 3, y: 4 };\n   |                 ^^^^^^^^^^^^^^^^^^^^\n\nerror: aborting due to 1 previous error\n\n"
+    },
+    {
+      "name": "arrays",
+      "title": "Arrays",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let n = [2, 3, 5, 7];\n    n[0] * n[1] + n[2] * n[3]\n}\n",
+      "named": "arrays",
+      "comes": "0.2.0",
+      "outcome": "refused",
+      "says": "error: ori does not support arrays yet\n --> arrays.rs:9:13\n  |\n9 |     let n = [2, 3, 5, 7];\n  |             ^^^^^^^^^^^^\n\nerror: aborting due to 1 previous error\n\n"
+    },
+    {
+      "name": "references",
+      "title": "References",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn double(n: &mut i32) {\n    *n *= 2;\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let mut n = 21;\n    double(&mut n);\n    n\n}\n",
+      "named": "references",
+      "comes": "0.2.0",
+      "outcome": "refused",
+      "says": "error: ori does not support references yet\n --> references.rs:8:6\n  |\n8 |     *n *= 2;\n  |      ^\n\nerror: ori does not support references yet\n  --> references.rs:14:12\n   |\n14 |     double(&mut n);\n   |            ^^^^^^\n\nerror: aborting due to 2 previous errors\n\n"
+    },
+    {
+      "name": "enums",
+      "title": "Enums and `match`",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nenum Shape {\n    Square(i32),\n    Rect(i32, i32),\n}\n\nfn area(shape: Shape) -> i32 {\n    match shape {\n        Shape::Square(a) => a * a,\n        Shape::Rect(a, b) => a * b,\n    }\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let square = area(Shape::Square(3));\n    let rect = area(Shape::Rect(4, 5));\n    square + rect\n}\n",
+      "named": "enums",
+      "comes": "0.3.0",
+      "outcome": "refused",
+      "says": "error: ori does not support values of type `Shape` yet\n  --> enums.rs:12:1\n   |\n12 | fn area(shape: Shape) -> i32 {\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: ori does not support values of type `Shape` yet\n  --> enums.rs:21:23\n   |\n21 |     let square = area(Shape::Square(3));\n   |                       ^^^^^^^^^^^^^^^^\n\nerror: ori does not support values of type `Shape` yet\n  --> enums.rs:22:21\n   |\n22 |     let rect = area(Shape::Rect(4, 5));\n   |                     ^^^^^^^^^^^^^^^^^\n\nerror: aborting due to 3 previous errors\n\n"
+    },
+    {
+      "name": "generics",
+      "title": "Generics",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn max<T: PartialOrd>(a: T, b: T) -> T {\n    if a > b { a } else { b }\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    max(3, 4) + max('a', 'b') as i32\n}\n",
+      "named": "generics",
+      "comes": "0.2.0",
+      "outcome": "refused",
+      "says": "error: ori does not support generic functions yet\n --> generics.rs:7:1\n  |\n7 | fn max<T: PartialOrd>(a: T, b: T) -> T {\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: ori does not support generic functions yet\n  --> generics.rs:13:5\n   |\n13 |     max(3, 4) + max('a', 'b') as i32\n   |     ^^^\n\nerror: ori does not support generic functions yet\n  --> generics.rs:13:17\n   |\n13 |     max(3, 4) + max('a', 'b') as i32\n   |                 ^^^\n\nerror: aborting due to 3 previous errors\n\n"
+    },
+    {
+      "name": "closures",
+      "title": "Closures",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let offset = 40;\n    let shifted = |n: i32| n + offset;\n    shifted(2)\n}\n",
+      "named": "closures",
+      "comes": "0.3.0",
+      "outcome": "refused",
+      "says": "error: ori does not support closures yet\n  --> closures.rs:10:19\n   |\n10 |     let shifted = |n: i32| n + offset;\n   |                   ^^^^^^^^^^^^^^^^^^^\n\nerror: aborting due to 1 previous error\n\n"
+    },
+    {
+      "name": "panics",
+      "title": "Panics with a message",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn half(n: i32) -> i32 {\n    if n % 2 != 0 {\n        panic!(\"{n} is odd\");\n    }\n    n / 2\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    half(7)\n}\n",
+      "named": "`panic!`",
+      "comes": "0.3.0",
+      "outcome": "refused",
+      "says": "error: ori does not support `panic!` yet\n --> panics.rs:9:9\n  |\n9 |         panic!(\"{n} is odd\");\n  |         ^^^^^^^^^^^^^^^^^^^^\n\nerror: aborting due to 1 previous error\n\n"
+    },
+    {
+      "name": "hello",
+      "title": "The standard library",
+      "source": "fn main() {\n    println!(\"Hello, world!\");\n}\n",
+      "named": "`std`",
+      "comes": "0.15.0",
+      "outcome": "refused",
+      "says": "error: ori does not support programs that start with `std`, which calls Rust's `fn main`, yet\n --> hello.rs:1:1\n  |\n1 | fn main() {\n  | ^^^^^^^^^\n  |\n  = help: use `#![no_std]`, `#![no_main]` and `#[unsafe(no_mangle)] extern \"C\" fn main() -> i32`\n\nerror: ori does not support `println!` yet\n --> hello.rs:2:5\n  |\n2 |     println!(\"Hello, world!\");\n  |     ^^^^^^^^^^^^^^^^^^^^^^^^^\n\nerror: aborting due to 2 previous errors\n\n"
+    },
+    {
+      "name": "for",
+      "title": "`for` loops and iterators",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let mut sum = 0;\n    for n in 1..10 {\n        sum += n;\n    }\n    sum\n}\n",
+      "named": "`for`",
+      "comes": "0.15.0",
+      "outcome": "refused",
+      "says": "error: ori does not support `for` loops yet\n  --> for.rs:10:5\n   |\n10 | /     for n in 1..10 {\n11 | |         sum += n;\n12 | |     }\n   | |_____^\n\nerror: aborting due to 1 previous error\n\n"
+    },
+    {
+      "name": "floats",
+      "title": "Floating-point numbers",
+      "source": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    let radius: f64 = 3.0;\n    (3.14 * radius * radius) as i32\n}\n",
+      "named": "floating-point numbers",
+      "comes": "0.2.0",
+      "outcome": "refused",
+      "says": "error: ori does not support floating-point numbers yet\n --> floats.rs:9:23\n  |\n9 |     let radius: f64 = 3.0;\n  |                       ^^^\n\nerror: ori does not support floating-point numbers yet\n  --> floats.rs:10:6\n   |\n10 |     (3.14 * radius * radius) as i32\n   |      ^^^^\n\nerror: aborting due to 2 previous errors\n\n"
+    }
+  ],
+  "missing": [
+    {
+      "title": "Cargo",
+      "comes": "0.3.0"
+    },
+    {
+      "title": "Crates and libraries",
+      "comes": "0.16.0"
+    }
+  ],
+  "pictures": [
+    {
+      "name": "fibonacci",
+      "program": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nfn fibonacci(mut n: u32) -> u32 {\n    let mut a = 0;\n    let mut b = 1;\n    while n > 0 {\n        let next = a + b;\n        a = b;\n        b = next;\n        n -= 1;\n    }\n    a\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> u32 {\n    fibonacci(8)\n}\n",
+      "status": 21,
+      "source": "fn fibonacci(mut n: u32) -> u32 {\n    let mut a = 0;\n    let mut b = 1;\n    while n > 0 {\n        let next = a + b;\n        a = b;\n        b = next;\n        n -= 1;\n    }\n    a\n}",
+      "graph": {
+        "regions": [
+          {
+            "args": [
+              0,
+              1
+            ],
+            "nodes": [
+              0,
+              1,
+              2
+            ],
+            "results": [
+              9,
+              8
+            ]
+          },
+          {
+            "args": [
+              2,
+              3,
+              4,
+              5
+            ],
+            "nodes": [
+              3,
+              4,
+              5
+            ],
+            "results": [
+              14,
+              15,
+              16,
+              17,
+              18
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [
+              6
+            ],
+            "results": [
+              19,
+              2,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [
+              7,
+              8,
+              9,
+              10
+            ],
+            "results": [
+              23,
+              2,
+              4,
+              20,
+              22
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "op": "const",
+            "constant": "0",
+            "outputs": [
+              6
+            ],
+            "source": [
+              50,
+              51
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "1",
+            "outputs": [
+              7
+            ],
+            "source": [
+              69,
+              70
+            ]
+          },
+          {
+            "op": "theta",
+            "inputs": [
+              1,
+              6,
+              7,
+              0
+            ],
+            "outputs": [
+              8,
+              9,
+              10,
+              11
+            ],
+            "regions": [
+              1
+            ],
+            "source": [
+              76,
+              170
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "0",
+            "outputs": [
+              12
+            ],
+            "source": [
+              86,
+              87
+            ]
+          },
+          {
+            "op": "gt",
+            "inputs": [
+              5,
+              12
+            ],
+            "outputs": [
+              13
+            ],
+            "source": [
+              82,
+              87
+            ]
+          },
+          {
+            "op": "gamma",
+            "inputs": [
+              13
+            ],
+            "outputs": [
+              14,
+              15,
+              16,
+              17,
+              18
+            ],
+            "regions": [
+              2,
+              3
+            ],
+            "source": [
+              82,
+              87
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "false",
+            "outputs": [
+              19
+            ],
+            "source": [
+              157,
+              163
+            ]
+          },
+          {
+            "op": "add",
+            "inputs": [
+              3,
+              4
+            ],
+            "outputs": [
+              20
+            ],
+            "source": [
+              109,
+              114
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "1",
+            "outputs": [
+              21
+            ],
+            "source": [
+              162,
+              163
+            ]
+          },
+          {
+            "op": "sub",
+            "inputs": [
+              5,
+              21
+            ],
+            "outputs": [
+              22
+            ],
+            "source": [
+              157,
+              163
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "true",
+            "outputs": [
+              23
+            ],
+            "source": [
+              157,
+              163
+            ]
+          }
+        ],
+        "values": [
+          {
+            "type": "u32",
+            "names": [
+              "n"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b",
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "n"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "n"
+            ]
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "next",
+              "b"
+            ]
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "n"
+            ]
+          },
+          {
+            "type": "bool"
+          }
+        ]
+      },
+      "machine": [
+        {
+          "at": 0,
+          "text": "xor esi, esi"
+        },
+        {
+          "at": 2,
+          "text": "mov r8d, edi"
+        },
+        {
+          "at": 5,
+          "text": "mov edi, 0x1"
+        },
+        {
+          "at": 10,
+          "text": "test r8d, r8d"
+        },
+        {
+          "at": 13,
+          "text": "jbe",
+          "to": 36
+        },
+        {
+          "at": 15,
+          "text": "add esi, edi"
+        },
+        {
+          "at": 17,
+          "text": "mov r9d, r8d"
+        },
+        {
+          "at": 20,
+          "text": "sub r9d, 0x1"
+        },
+        {
+          "at": 24,
+          "text": "mov r8d, r9d"
+        },
+        {
+          "at": 27,
+          "text": "mov rax, rsi"
+        },
+        {
+          "at": 30,
+          "text": "mov esi, edi"
+        },
+        {
+          "at": 32,
+          "text": "mov edi, eax"
+        },
+        {
+          "at": 34,
+          "text": "jmp",
+          "to": 10
+        },
+        {
+          "at": 36,
+          "text": "mov eax, esi"
+        },
+        {
+          "at": 38,
+          "text": "ret"
+        }
+      ]
+    },
+    {
+      "name": "gcd",
+      "program": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\n/// The greatest common divisor.\nfn gcd(mut a: u32, mut b: u32) -> u32 {\n    while b != 0 {\n        let rest = a % b;\n        a = b;\n        b = rest;\n    }\n    a\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    gcd(1071, 462) as i32\n}\n",
+      "status": 21,
+      "source": "fn gcd(mut a: u32, mut b: u32) -> u32 {\n    while b != 0 {\n        let rest = a % b;\n        a = b;\n        b = rest;\n    }\n    a\n}",
+      "graph": {
+        "regions": [
+          {
+            "args": [
+              0,
+              1,
+              2
+            ],
+            "nodes": [
+              0
+            ],
+            "results": [
+              7,
+              6
+            ]
+          },
+          {
+            "args": [
+              3,
+              4,
+              5
+            ],
+            "nodes": [
+              1,
+              2,
+              3
+            ],
+            "results": [
+              11,
+              12,
+              13,
+              14
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [
+              4
+            ],
+            "results": [
+              15,
+              3,
+              4,
+              5
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "results": [
+              21,
+              18,
+              5,
+              20
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [],
+            "results": [
+              3,
+              5
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [
+              10,
+              11
+            ],
+            "results": [
+              22,
+              23
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "op": "theta",
+            "inputs": [
+              2,
+              0,
+              1
+            ],
+            "outputs": [
+              6,
+              7,
+              8
+            ],
+            "regions": [
+              1
+            ],
+            "source": [
+              44,
+              123
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "0",
+            "outputs": [
+              9
+            ],
+            "source": [
+              55,
+              56
+            ]
+          },
+          {
+            "op": "ne",
+            "inputs": [
+              5,
+              9
+            ],
+            "outputs": [
+              10
+            ],
+            "source": [
+              50,
+              56
+            ]
+          },
+          {
+            "op": "gamma",
+            "inputs": [
+              10
+            ],
+            "outputs": [
+              11,
+              12,
+              13,
+              14
+            ],
+            "regions": [
+              2,
+              3
+            ],
+            "source": [
+              50,
+              56
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "false",
+            "outputs": [
+              15
+            ],
+            "source": [
+              108,
+              116
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "0",
+            "outputs": [
+              16
+            ],
+            "source": [
+              78,
+              83
+            ]
+          },
+          {
+            "op": "eq",
+            "inputs": [
+              5,
+              16
+            ],
+            "outputs": [
+              17
+            ],
+            "source": [
+              78,
+              83
+            ]
+          },
+          {
+            "op": "gamma",
+            "inputs": [
+              17
+            ],
+            "outputs": [
+              18,
+              19
+            ],
+            "regions": [
+              4,
+              5
+            ],
+            "source": [
+              78,
+              83
+            ]
+          },
+          {
+            "op": "rem",
+            "inputs": [
+              4,
+              19
+            ],
+            "outputs": [
+              20
+            ],
+            "source": [
+              78,
+              83
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "true",
+            "outputs": [
+              21
+            ],
+            "source": [
+              108,
+              116
+            ]
+          },
+          {
+            "op": "abort",
+            "inputs": [
+              3
+            ],
+            "outputs": [
+              22
+            ],
+            "source": [
+              78,
+              83
+            ]
+          },
+          {
+            "op": "undef",
+            "outputs": [
+              23
+            ],
+            "source": [
+              78,
+              83
+            ]
+          }
+        ],
+        "values": [
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b",
+              "a"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "u32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32"
+          },
+          {
+            "type": "u32",
+            "names": [
+              "rest",
+              "b"
+            ]
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "u32"
+          }
+        ]
+      },
+      "machine": [
+        {
+          "at": 0,
+          "text": "test esi, esi"
+        },
+        {
+          "at": 2,
+          "text": "je",
+          "to": 24
+        },
+        {
+          "at": 4,
+          "text": "test esi, esi"
+        },
+        {
+          "at": 6,
+          "text": "je",
+          "to": 27
+        },
+        {
+          "at": 8,
+          "text": "mov eax, edi"
+        },
+        {
+          "at": 10,
+          "text": "xor edx, edx"
+        },
+        {
+          "at": 12,
+          "text": "div esi"
+        },
+        {
+          "at": 14,
+          "text": "mov r8d, edx"
+        },
+        {
+          "at": 17,
+          "text": "mov edi, esi"
+        },
+        {
+          "at": 19,
+          "text": "mov esi, r8d"
+        },
+        {
+          "at": 22,
+          "text": "jmp",
+          "to": 0
+        },
+        {
+          "at": 24,
+          "text": "mov eax, edi"
+        },
+        {
+          "at": 26,
+          "text": "ret"
+        },
+        {
+          "at": 27,
+          "text": "ud2"
+        }
+      ]
+    },
+    {
+      "name": "larger",
+      "program": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nunsafe extern \"C\" {\n    safe fn putchar(character: i32) -> i32;\n}\n\nfn larger(a: i32, b: i32) -> i32 {\n    if a > b { a } else { b }\n}\n\nfn combine(a: i32, b: i32, c: i32, d: i32) -> i32 {\n    a * b + c * d\n}\n\nfn greet() {\n    putchar('h' as i32);\n    putchar('i' as i32);\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    greet();\n    larger(3, combine(1, 2, 3, 4))\n}\n",
+      "status": 14,
+      "source": "fn larger(a: i32, b: i32) -> i32 {\n    if a > b { a } else { b }\n}",
+      "graph": {
+        "regions": [
+          {
+            "args": [
+              0,
+              1,
+              2
+            ],
+            "nodes": [
+              0,
+              1
+            ],
+            "results": [
+              4,
+              2
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [],
+            "results": [
+              1
+            ]
+          },
+          {
+            "args": [],
+            "nodes": [],
+            "results": [
+              0
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "op": "gt",
+            "inputs": [
+              0,
+              1
+            ],
+            "outputs": [
+              3
+            ],
+            "source": [
+              42,
+              47
+            ]
+          },
+          {
+            "op": "gamma",
+            "inputs": [
+              3
+            ],
+            "outputs": [
+              4
+            ],
+            "regions": [
+              1,
+              2
+            ],
+            "source": [
+              42,
+              47
+            ]
+          }
+        ],
+        "values": [
+          {
+            "type": "i32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "i32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "bool"
+          },
+          {
+            "type": "i32"
+          }
+        ]
+      },
+      "machine": [
+        {
+          "at": 0,
+          "text": "cmp edi, esi"
+        },
+        {
+          "at": 2,
+          "text": "jle",
+          "to": 7
+        },
+        {
+          "at": 4,
+          "text": "mov eax, edi"
+        },
+        {
+          "at": 6,
+          "text": "ret"
+        },
+        {
+          "at": 7,
+          "text": "mov eax, esi"
+        },
+        {
+          "at": 9,
+          "text": "ret"
+        }
+      ]
+    },
+    {
+      "name": "combine",
+      "program": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nunsafe extern \"C\" {\n    safe fn putchar(character: i32) -> i32;\n}\n\nfn larger(a: i32, b: i32) -> i32 {\n    if a > b { a } else { b }\n}\n\nfn combine(a: i32, b: i32, c: i32, d: i32) -> i32 {\n    a * b + c * d\n}\n\nfn greet() {\n    putchar('h' as i32);\n    putchar('i' as i32);\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    greet();\n    larger(3, combine(1, 2, 3, 4))\n}\n",
+      "status": 14,
+      "source": "fn combine(a: i32, b: i32, c: i32, d: i32) -> i32 {\n    a * b + c * d\n}",
+      "graph": {
+        "regions": [
+          {
+            "args": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            "nodes": [
+              0,
+              1,
+              2
+            ],
+            "results": [
+              7,
+              4
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "op": "mul",
+            "inputs": [
+              0,
+              1
+            ],
+            "outputs": [
+              5
+            ],
+            "source": [
+              56,
+              61
+            ]
+          },
+          {
+            "op": "mul",
+            "inputs": [
+              2,
+              3
+            ],
+            "outputs": [
+              6
+            ],
+            "source": [
+              64,
+              69
+            ]
+          },
+          {
+            "op": "add",
+            "inputs": [
+              5,
+              6
+            ],
+            "outputs": [
+              7
+            ],
+            "source": [
+              56,
+              69
+            ]
+          }
+        ],
+        "values": [
+          {
+            "type": "i32",
+            "names": [
+              "a"
+            ]
+          },
+          {
+            "type": "i32",
+            "names": [
+              "b"
+            ]
+          },
+          {
+            "type": "i32",
+            "names": [
+              "c"
+            ]
+          },
+          {
+            "type": "i32",
+            "names": [
+              "d"
+            ]
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "i32"
+          }
+        ]
+      },
+      "machine": [
+        {
+          "at": 0,
+          "text": "mov r8d, edx"
+        },
+        {
+          "at": 3,
+          "text": "mov r9d, ecx"
+        },
+        {
+          "at": 6,
+          "text": "imul edi, esi"
+        },
+        {
+          "at": 9,
+          "text": "imul r8d, r9d"
+        },
+        {
+          "at": 13,
+          "text": "add edi, r8d"
+        },
+        {
+          "at": 16,
+          "text": "mov eax, edi"
+        },
+        {
+          "at": 18,
+          "text": "ret"
+        }
+      ]
+    },
+    {
+      "name": "greet",
+      "program": "#![no_std]\n#![no_main]\n\n#[link(name = \"c\")]\nunsafe extern \"C\" {}\n\nunsafe extern \"C\" {\n    safe fn putchar(character: i32) -> i32;\n}\n\nfn larger(a: i32, b: i32) -> i32 {\n    if a > b { a } else { b }\n}\n\nfn combine(a: i32, b: i32, c: i32, d: i32) -> i32 {\n    a * b + c * d\n}\n\nfn greet() {\n    putchar('h' as i32);\n    putchar('i' as i32);\n}\n\n#[unsafe(no_mangle)]\nextern \"C\" fn main() -> i32 {\n    greet();\n    larger(3, combine(1, 2, 3, 4))\n}\n",
+      "status": 14,
+      "source": "fn greet() {\n    putchar('h' as i32);\n    putchar('i' as i32);\n}",
+      "graph": {
+        "regions": [
+          {
+            "args": [
+              0,
+              1
+            ],
+            "nodes": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "results": [
+              10,
+              9
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "op": "const",
+            "constant": "'h'",
+            "outputs": [
+              2
+            ],
+            "source": [
+              25,
+              28
+            ]
+          },
+          {
+            "op": "cast",
+            "inputs": [
+              2
+            ],
+            "outputs": [
+              3
+            ],
+            "source": [
+              25,
+              35
+            ]
+          },
+          {
+            "op": "call",
+            "inputs": [
+              0,
+              3,
+              1
+            ],
+            "outputs": [
+              4,
+              5
+            ],
+            "source": [
+              17,
+              36
+            ]
+          },
+          {
+            "op": "const",
+            "constant": "'i'",
+            "outputs": [
+              6
+            ],
+            "source": [
+              50,
+              53
+            ]
+          },
+          {
+            "op": "cast",
+            "inputs": [
+              6
+            ],
+            "outputs": [
+              7
+            ],
+            "source": [
+              50,
+              60
+            ]
+          },
+          {
+            "op": "call",
+            "inputs": [
+              0,
+              7,
+              5
+            ],
+            "outputs": [
+              8,
+              9
+            ],
+            "source": [
+              42,
+              61
+            ]
+          },
+          {
+            "op": "tuple",
+            "outputs": [
+              10
+            ],
+            "source": [
+              42,
+              61
+            ]
+          }
+        ],
+        "values": [
+          {
+            "type": "putchar"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "char"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "char"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "i32"
+          },
+          {
+            "type": "state"
+          },
+          {
+            "type": "()"
+          }
+        ]
+      },
+      "machine": [
+        {
+          "at": 0,
+          "text": "sub rsp, 0x8"
+        },
+        {
+          "at": 4,
+          "text": "mov edi, 0x68"
+        },
+        {
+          "at": 9,
+          "text": "call",
+          "calls": "putchar"
+        },
+        {
+          "at": 14,
+          "text": "mov edi, 0x69"
+        },
+        {
+          "at": 19,
+          "text": "call",
+          "calls": "putchar"
+        },
+        {
+          "at": 24,
+          "text": "add rsp, 0x8"
+        },
+        {
+          "at": 28,
+          "text": "ret"
+        }
+      ]
+    }
+  ]
+}

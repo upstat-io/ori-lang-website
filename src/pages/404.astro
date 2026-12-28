@@ -1,0 +1,19 @@
+---
+import Pointed from "../components/Pointed.astro";
+import Page from "../layouts/Page.astro";
+---
+
+<Page title="Page not found" description="There is no page at this address.">
+  <section class="band head">
+    <Pointed lines={[{ text: "Nothing is here", words: ["Nothing"] }]}>
+      <Fragment slot="Nothing">
+        <p class="lead">There is no page at this address.</p>
+        <p>
+          This site used to be about a programming language that was also called Ori. If you were looking for that,{" "}
+          <a href="/old-ori/">here is what became of it, and where its documentation is</a>.
+        </p>
+        <p>Ori is now <a href="/">a compiler for Rust</a>.</p>
+      </Fragment>
+    </Pointed>
+  </section>
+</Page>

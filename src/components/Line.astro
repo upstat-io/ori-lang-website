@@ -1,0 +1,94 @@
+---
+import { withCode } from "../words.ts";
+
+/**
+ * Versions one below the other, each with its number in the gutter. What somebody can do with it stands apart from the rest, so that
+ * somebody can go through that alone.
+ */
+interface Props {
+  stops: { id: string; adds: string; here?: boolean; link?: { to: string; says: string } }[];
+  /** Whether each says only the first of it. */
+  isShort?: boolean;
+}
+const { stops, isShort = false } = Astro.props;
+const parts = (adds: string): [string, string] => {
+  const end = adds.indexOf(". ");
+  return [adds.slice(0, end), adds.slice(end + 2)];
+};
+---
+
+<ol class:list={["rows", { short: isShort }]}>
+  {
+    stops.map(({ id, adds, here, link }) => {
+      const [first, more] = parts(adds);
+      return (
+        <li class:list={{ here }}>
+          <strong class="in-gutter">{id}</strong>
+          <p>
+            <strong set:html={withCode(first)} />
+            {here && <span class="label">Out now</span>}
+          </p>
+          {!isShort && (
+            <p>
+              <Fragment set:html={withCode(more)} /> {link && <a href={link.to}>{link.says}</a>}
+            </p>
+          )}
+        </li>
+      );
+    })
+  }
+</ol>
+
+<style>
+  ol {
+    --apart: 1.6rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .short {
+    --apart: 0.8rem;
+  }
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--names) minmax(0, 1fr);
+    gap: 0.25rem var(--gap);
+  }
+
+  .short > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .in-gutter {
+    top: 0.42em;
+  }
+
+  .here > .in-gutter {
+    color: var(--copper-light);
+  }
+
+  .label {
+    display: block;
+    color: var(--copper-light);
+  }
+
+  /* It hangs from what can already be used. */
+  .label::before {
+    content: "";
+    display: inline-block;
+    width: 0.9rem;
+    height: 0.6rem;
+    margin-right: 0.5rem;
+    border: solid var(--copper);
+    border-width: 0 0 var(--stroke) var(--stroke);
+    vertical-align: 0.25em;
+  }
+
+  @media (max-width: 46rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

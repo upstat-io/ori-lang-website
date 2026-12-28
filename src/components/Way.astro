@@ -1,0 +1,135 @@
+---
+/**
+ * The way from Rust to machine code as a change of the one that rustc goes: the forms that Ori leaves out are struck through, and the one
+ * that takes their place is new. Compilers show a change that they suggest in the same way. What there is to say about each part comes in a
+ * slot that is called like it.
+ */
+const PARTS = [
+  { name: "shared", is: "", heard: "", forms: ["Source", "Tokens", "Syntax tree", "Checked HIR"], from: 1 },
+  { name: "theirs", is: "-", heard: "only with rustc: ", forms: ["THIR", "MIR", "LLVM IR"], from: 5 },
+  { name: "ours", is: "+", heard: "with Ori instead: ", forms: ["One graph"], from: 5 },
+  { name: "end", is: "", heard: "", forms: ["Machine code"], from: 6 },
+] as const;
+const isExplained = Astro.slots.has("shared");
+---
+
+<div class:list={["way", { explained: isExplained }]}>
+  {
+    PARTS.map(({ name, is, heard, forms, from }) => (
+      <div class={name}>
+        <ol>
+          {forms.map((form, nth) => (
+            <li>
+              <span class="in-gutter" aria-hidden="true">{from + nth}</span>
+              {is && <span class="sign" aria-hidden="true">{is}</span>}
+              {heard && <span class="heard">{heard}</span>}
+              {is === "-" ? <del>{form}</del> : is === "+" ? <ins>{form}</ins> : <span>{form}</span>}
+            </li>
+          ))}
+        </ol>
+        {isExplained && <div class="says"><Fragment set:html={Astro.slots.render(name)} /></div>}
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .way {
+    display: grid;
+  }
+
+  ol {
+    padding: 0;
+    color: var(--ink);
+    font: 400 clamp(1.5rem, 1.1rem + 1.2vw, 2.125rem) / 1.42 var(--code);
+    letter-spacing: var(--track);
+    list-style: none;
+  }
+
+  li {
+    position: relative;
+  }
+
+  .in-gutter {
+    top: 0;
+    display: flex;
+    align-items: center;
+    height: 100%;
+    letter-spacing: 0;
+  }
+
+  /* On the line of the page, as in what a compiler prints. */
+  .sign {
+    position: absolute;
+    left: calc(-1 * var(--indent));
+    background: var(--ground);
+    transform: translateX(-50%);
+  }
+
+  del {
+    color: var(--other);
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+
+  .theirs .sign {
+    color: var(--other);
+  }
+
+  ins {
+    color: var(--copper-light);
+    text-decoration: none;
+  }
+
+  .ours .sign {
+    color: var(--copper-light);
+  }
+
+  .explained > div {
+    display: grid;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    gap: 0.75rem var(--gap);
+    padding-block: 1.1rem;
+  }
+
+  .explained > div + div {
+    border-top: 1px solid var(--rule);
+  }
+
+  .says {
+    padding-top: 0.5rem;
+  }
+
+  /* On paper, what belongs together stands on one sheet. */
+  @media print {
+    .way:not(.explained),
+    .explained > div {
+      break-inside: avoid;
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .explained > div {
+      grid-template-columns: 15rem minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 46rem) {
+    .in-gutter {
+      display: none;
+    }
+
+    li {
+      padding-left: 2.2ch;
+    }
+
+    .sign {
+      left: 0;
+      transform: none;
+    }
+
+    .explained > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

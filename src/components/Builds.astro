@@ -1,0 +1,53 @@
+---
+import { inDebug, inRelease, type Pair } from "../data/against.ts";
+import { MODES, NAMES } from "../data/builds.ts";
+import type { Figure } from "../data/data.ts";
+import Bars from "./Bars.astro";
+
+/**
+ * One figure for Ori and for rustc in debug mode. A build for a release is not drawn beside it: rustc optimizes there and Ori does not, so
+ * the longer bar would say nothing about how fast either of them is.
+ */
+interface Props {
+  title: string;
+  level?: "h2" | "h3";
+  figure: Figure;
+  unit?: string;
+  /** The CPU time of the same builds, where that says something else: Ori can use more cores than rustc. Whatever else there is to say
+   * about the figure goes into this element. */
+  processor?: Figure;
+  /** Whether it is the program that is measured, and not the compiler. Then both modes are shown. */
+  isProgram?: boolean;
+}
+const { title, level, figure, unit = "ms", processor, isProgram = false } = Astro.props;
+const more = unit === "bytes" ? "times as much" : "times as long";
+const { middle } = figure;
+
+/** What takes longer of the two says how many times as long. */
+const both = (pair: Pair, { ours, theirs }: (typeof MODES)[number]) => [
+  { name: NAMES[ours], value: middle[ours], says: pair.ours, ours: true, note: pair.isOurs ? `${pair.times} ${more}` : undefined },
+  { name: NAMES[theirs], value: middle[theirs], says: pair.theirs, note: pair.isOurs ? undefined : `${pair.times} ${more}` },
+];
+const debug = inDebug(figure, unit);
+const bars = [...both(debug, MODES[0]), ...(isProgram ? both(inRelease(figure, unit), MODES[1]) : [])];
+
+const spent = processor && inDebug(processor);
+if (spent && Number(spent.times) >= Number(debug.times)) throw new Error(`the gap in CPU time is not smaller for ${title}`);
+---
+
+<Bars title={title} level={level} bars={bars}>
+  {
+    spent && (
+      <p class="soft small">
+        The gap in CPU time is smaller: {spent.theirs} for rustc and {spent.ours} for Ori, also in debug mode.
+      </p>
+    )
+  }
+  {
+    Astro.slots.has("default") && (
+      <p class="soft small">
+        <slot />
+      </p>
+    )
+  }
+</Bars>

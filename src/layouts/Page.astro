@@ -1,0 +1,258 @@
+---
+import Mark from "../components/Mark.astro";
+import { newest } from "../data/data.ts";
+import { CARD, FEED, REPOSITORY } from "../places.ts";
+import { faces, files } from "./faces.ts";
+import "../styles/colours.css";
+import "../styles/base.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The picture beside a shared link, and what there is to see in it. */
+  card?: { name: string; shows: string };
+}
+const { title, description, card = { name: "ori", shows: "Ori, a Rust compiler made for fast builds. Below the word fast, two bars show how long a small program builds in debug mode with Ori and with rustc. It is an experimental project without a standard library and without borrow checking, only for x86-64 Linux." } } = Astro.props;
+const here = Astro.url.pathname;
+/** Whoever keeps a copy of the picture gets a new one with the next version. */
+const image = new URL(`/cards/${card.name}.png?${newest.id}`, Astro.site);
+const pages = [
+  ["/examples/", "What works"],
+  ["/speed/", "Speed"],
+  ["/how-it-works/", "How it works"],
+  ["/roadmap/", "Roadmap"],
+  ["/try/", "Try it"],
+] as const;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(here, Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={new URL(here, Astro.site)} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content={String(CARD.width)} />
+    <meta property="og:image:height" content={String(CARD.height)} />
+    <meta property="og:image:alt" content={card.shows} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="alternate" href={FEED} type="application/atom+xml" title="New versions of Ori" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {files.map((file) => <link rel="preload" href={file} as="font" type="font/woff2" crossorigin />)}
+    <style is:inline set:html={faces}></style>
+    <meta name="theme-color" content="#05080a" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <a class="home" href="/" aria-label="Ori, home"><Mark /></a>
+      <button class="menu" type="button" popovertarget="pages">Menu</button>
+      <nav id="pages" aria-label="Pages" popover>
+        {pages.map(([to, name]) => <a href={to} aria-current={here === to ? "page" : undefined}>{name}</a>)}
+        <a href={REPOSITORY}>GitHub</a>
+      </nav>
+    </header>
+    <aside class="experimental" aria-label="Warning"><strong>Experimental project only.</strong> Not for real work.</aside>
+    <main id="content"><slot /></main>
+    <footer>
+      <div>
+        <p>
+          <strong>Ori {newest.id}</strong>, an experimental <a href="https://elucidsoft.com">Elucidsoft</a> open source project. Its code
+          is at <a class="whole" href={REPOSITORY}>{new URL(REPOSITORY).host + new URL(REPOSITORY).pathname}</a>. The repository belongs to the
+          GitHub organization of Upstat, another Elucidsoft product.
+        </p>
+        <p>
+          Ori is not affiliated with the Rust project or the Rust Foundation. Its front end comes from rustc. Both are licensed under MIT
+          or Apache-2.0. The fonts are <a href="/typefaces.txt">Martian Mono and Source Serif</a>.
+        </p>
+      </div>
+      <ul>
+        <li><a href={REPOSITORY}>Source code</a></li>
+        <li><a href={`${REPOSITORY}/discussions`}>Questions and ideas</a></li>
+        <li><a href="/changelog/">Changelog</a></li>
+        <li><a href="/old-ori/">The old Ori</a></li>
+        <li><a href="https://github.com/sponsors/upstat-io">Sponsor</a></li>
+      </ul>
+    </footer>
+  </body>
+</html>
+
+<style>
+  /* It comes before anything that a page says, on every page. */
+  .experimental {
+    max-width: none;
+    padding: 0.2rem var(--edge);
+    border-block: 1px solid var(--copper-dark);
+    color: var(--soft);
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    text-align: center;
+  }
+
+  .experimental strong {
+    color: var(--copper);
+  }
+
+  /* Where there is room it is as large as the text and has a ground of its own, so that nobody reads past it. */
+  @media (min-width: 54.01rem) {
+    .experimental {
+      padding-block: 0.6rem;
+      border-color: var(--copper);
+      background: var(--copper-dark);
+      color: var(--ink);
+      font-size: 1.0625rem;
+    }
+
+    .experimental strong {
+      color: var(--copper-light);
+    }
+  }
+
+  header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 4.75rem;
+    padding-inline: var(--edge);
+  }
+
+  .home {
+    text-decoration: none;
+  }
+
+  /* The pages in one row. Where that has no room they are in a menu, which the browser opens by itself. */
+  nav {
+    position: static;
+    display: flex;
+    width: auto;
+    margin: 0;
+    padding: 0;
+    gap: 0 1.9rem;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  nav a {
+    padding-block: 0.6rem 0.45rem;
+    border-bottom: 3px solid transparent;
+    color: var(--text);
+    font: 400 0.875rem/1.3 var(--code);
+    font-stretch: 87.5%;
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    border-color: var(--sage-edge);
+    color: var(--ink);
+  }
+
+  nav a[aria-current] {
+    border-color: var(--sage);
+    color: var(--ink);
+  }
+
+  .menu {
+    display: none;
+    padding: 0.65rem 1rem 0.5rem;
+    border: 0;
+    border-bottom: 3px solid var(--rule-strong);
+    background: var(--raised);
+    color: var(--ink);
+    font: 400 0.9375rem/1.3 var(--code);
+    font-stretch: 87.5%;
+    cursor: pointer;
+  }
+
+  @media (max-width: 54rem) {
+    header {
+      height: 4.25rem;
+    }
+
+    .menu {
+      display: block;
+    }
+
+    nav {
+      position: absolute;
+      inset: 4.25rem 0 auto;
+      width: 100%;
+      padding: 0.5rem var(--edge) 1.25rem;
+      border-bottom: 1px solid var(--rule-strong);
+      background: var(--raised);
+    }
+
+    nav:not(:popover-open) {
+      display: none;
+    }
+
+    nav:popover-open {
+      display: grid;
+      justify-items: start;
+    }
+
+    nav a {
+      padding-block: 0.8rem 0.45rem;
+      font-size: 1.0625rem;
+    }
+  }
+
+  main {
+    position: relative;
+    flex: 1 0 auto;
+    width: 100%;
+    padding-bottom: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  /* The line of the page, behind which everything stands. */
+  main::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--edge) + var(--gutter));
+    border-left: 1px solid var(--rule-strong);
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1.75rem 4rem;
+    padding: 2.25rem var(--edge) 3.5rem calc(var(--edge) + var(--gutter) + var(--indent));
+    background: var(--panel);
+    color: var(--soft);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  footer > div {
+    flex: 1 1 22rem;
+    max-width: 38rem;
+  }
+
+  footer p + p {
+    margin-top: 0.75rem;
+  }
+
+  footer ul {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.4rem 2.5rem;
+    align-content: start;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (max-width: 46rem), print {
+    main::before {
+      content: none;
+    }
+  }
+</style>

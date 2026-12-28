@@ -1,0 +1,90 @@
+---
+import type { Picture } from "../data/data.ts";
+import { Meaning } from "../graph/graph.ts";
+import { follow } from "../graph/registers.ts";
+import { rust } from "../words.ts";
+
+/**
+ * The machine code of a function as a disassembler shows it. A register has the colour of the variable that it holds. In front of an
+ * instruction stands its place, or behind it, what the register that it has written holds from then on.
+ */
+interface Props {
+  of: Picture;
+  isExplained?: boolean;
+}
+const { of, isExplained = false } = Astro.props;
+const { graph, machine, source } = of;
+const { variables } = new Meaning(graph);
+const width = String(machine.at(-1)?.at ?? 0).length;
+const bytes = new TextEncoder().encode(source);
+/** What a function returns lies in this register, of which the graph only knows the letter. */
+const RETURNS = "a";
+const [result] = graph.regions[0]!.results;
+
+/** What a value is in the source: a variable, or a piece of the text. */
+const says = (value: number): string | undefined => {
+  const from = graph.nodes.find(({ outputs }) => outputs.includes(value))?.source;
+  return graph.values[value]!.names?.[0] ?? (from && new TextDecoder().decode(bytes.slice(...from)));
+};
+const lines = follow(graph, machine).map(({ pieces, gives, to }, nth) => ({
+  at: String(machine[nth]!.at).padStart(width),
+  pieces: pieces.map(({ text, variable }) => ({ text, colour: variable && `name variable-${variables.indexOf(variable) + 1}` })),
+  target: machine[nth]!.calls ?? machine[nth]!.to?.toString() ?? "",
+  gives: to === RETURNS && gives === result ? "the result" : gives === undefined ? "" : rust(says(gives) ?? "", variables),
+}));
+---
+
+{
+  isExplained ? (
+    <table>
+      <thead>
+        <tr>
+          <th scope="col" class="label">Machine code</th>
+          <th scope="col" class="label">Register holds</th>
+        </tr>
+      </thead>
+      <tbody>
+        {lines.map(({ pieces, gives }) => (
+          <tr>
+            <td>
+              <code>{pieces.map(({ text, colour }) => (colour ? <span class={colour}>{text}</span> : text))}</code>
+            </td>
+            <td>{gives === "the result" ? gives : <code set:html={gives} />}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ) : (
+    <pre class="rust"><code>{lines.map(({ at, pieces, target }) => <><span class="at">{at}</span>{"  "}{pieces.map(({ text, colour }) => (colour ? <span class={colour}>{text}</span> : text))}{target && ` ${target}`}{"\n"}</>)}</code></pre>
+  )
+}
+
+<style>
+  .at {
+    color: var(--soft);
+  }
+
+  table {
+    width: 100%;
+    line-height: 1.5;
+  }
+
+  th {
+    padding: 0 1rem 0.35rem 0;
+    border-bottom: 1px solid var(--rule-strong);
+  }
+
+  td {
+    width: 50%;
+    padding: 0.12rem 1rem 0.12rem 0;
+  }
+
+  tr:first-child > td {
+    padding-top: 0.5rem;
+  }
+
+  td code {
+    white-space: pre;
+  }
+
+</style>

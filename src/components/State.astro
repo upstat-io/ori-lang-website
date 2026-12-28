@@ -1,0 +1,13 @@
+---
+import { newest } from "../data/data.ts";
+import Until from "./Until.astro";
+---
+
+{/* How far Ori is, in the same words on every page that somebody may see first. */}
+<p class="state">
+  <strong>Ori {newest.id} is an experiment for <span class="whole">x86-64</span> Linux.</strong>{" "}
+  <Until version="0.2.0">It compiles functions on integers, with <code>if</code>, <code>while</code> and <code>loop</code>, but no structs or generics yet.</Until>{" "}
+  <Until version="0.15.0">It has no standard library, so no <code>println!</code> or <code>for</code> loops.</Until>{" "}
+  <Until version="0.16.0">Ordinary projects won’t build <a href="/roadmap/">before 0.16.0</a>.</Until>
+  <slot />
+</p>

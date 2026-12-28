@@ -1,0 +1,209 @@
+---
+import type { Picture } from "../data/data.ts";
+import { SIGNS } from "../graph/boxes.ts";
+import { Meaning, type Node } from "../graph/graph.ts";
+import Machine from "./Machine.astro";
+import Until from "./Until.astro";
+
+/**
+ * One expression on its way to machine code. It stands there as somebody writes it, and from each variable a line runs down to where it
+ * is needed. Every operation lies below its own sign, so whoever can read the expression can read the graph.
+ */
+interface Props {
+  of: Picture;
+}
+const { of } = Astro.props;
+const { graph, source } = of;
+const meaning = new Meaning(graph);
+const [signature = "", body = "", closes = ""] = source.split("\n").map((line) => line.trim());
+const begins = source.indexOf(body);
+if (closes !== "}" || /[^ -~\n]/.test(source)) throw new Error(`${of.name} is not made of one expression in plain letters`);
+
+/** All in the units of the drawing, which is as wide as a phone. */
+const WIDE = 340;
+const LETTER = 25;
+const LINES = { signature: 11, expression: 58, from: 71, first: 92, step: 62, end: 30 };
+const BOX = { width: 50, height: 34 };
+
+/** The two operands of an operation, each a variable or another operation, with the first and the last of its letters. */
+interface Operand {
+  value: number;
+  node?: Node;
+  from: number;
+  to: number;
+}
+const operands = ({ inputs = [], source: at }: Node): [Operand, Operand] => {
+  const [first, second] = inputs.map((value, nth): Operand => {
+    const node = graph.nodes.find(({ outputs }) => outputs.includes(value));
+    if (node) return { value, node, from: node.source![0], to: node.source![1] };
+    const { length } = meaning.name(value)!;
+    return nth === 0 ? { value, from: at![0], to: at![0] + length } : { value, from: at![1] - length, to: at![1] };
+  });
+  return [first!, second!];
+};
+const across = (letter: number): number => (letter - begins) * LETTER;
+/** Below which letter an operation stands, and in which row: below all that have to be done before it. */
+const place = (node: Node): { x: number; y: number; depth: number } => {
+  const both = operands(node);
+  const sign = both[0].to + source.slice(both[0].to).search(/\S/);
+  const depth = Math.max(...both.map(({ node }) => (node ? place(node).depth + 1 : 0)));
+  return { x: across(sign + 0.5), y: LINES.first + depth * LINES.step, depth };
+};
+const boxes = graph.nodes.map((node) => ({ ...place(node), sign: SIGNS[node.op]! }));
+/** A line runs straight down from what gives a value, turns once, and ends at the side of the box that takes it. */
+const lines = graph.nodes.flatMap((node, at) =>
+  operands(node).map(({ value, node: other, from, to }, nth) => {
+    const start = other ? place(other) : undefined;
+    const [x, y] = start ? [start.x, start.y + BOX.height] : [across((from + to) / 2), LINES.from];
+    const { x: middle, y: top } = boxes[at]!;
+    return { line: meaning.line(value), way: `M${x} ${y}V${top + BOX.height / 2}H${middle + ((nth === 0 ? -1 : 1) * BOX.width) / 2}` };
+  }),
+);
+const last = boxes.at(-1)!;
+const high = last.y + BOX.height + LINES.end;
+const letters = [...body].map((text, at) => {
+  const value = graph.regions[0]!.args.find((value) => meaning.name(value) === text);
+  return { text, x: across(begins + at + 0.5), line: value === undefined ? "" : meaning.line(value) };
+});
+---
+
+<figure>
+  <svg
+    viewBox={`0 0 ${WIDE} ${high}`}
+    role="img"
+    aria-label={`The expression ${body} as a graph. A line runs from each variable to the operation that needs it, and the lines of all results meet in the last one.`}
+  >
+    <text class="signature" x="0" y={LINES.signature}>{signature}</text>
+    {letters.map(({ text, x, line }) => text !== " " && <text class:list={["letter", line]} x={x} y={LINES.expression}>{text}</text>)}
+    <text class="signature" x={across(begins + body.length) + 6} y={LINES.expression}>{closes}</text>
+    {lines.map(({ line, way }) => <path class={line} d={way} />)}
+    <path d={`M${last.x} ${last.y + BOX.height}V${high}`}></path>
+    {
+      boxes.map(({ x, y, sign }) => (
+        <g class="operation" transform={`translate(${x - BOX.width / 2} ${y})`}>
+          <rect width={BOX.width} height={BOX.height} />
+          <path d={`M0 ${BOX.height - 1.5}h${BOX.width}`} />
+          <text x={BOX.width / 2} y={BOX.height / 2 - 1} dy=".35em">
+            {sign}
+          </text>
+        </g>
+      ))
+    }
+  </svg>
+  <Machine of={of} isExplained />
+  <figcaption>
+    <Until version="0.2.0">
+      Each function becomes one graph: boxes for operations, lines for values. Today, Ori generates machine code from it. Later versions will
+      also use it to check borrows and to optimize.
+    </Until>{" "}
+    <span>Overflow checks are off here, as in a release build.</span>
+  </figcaption>
+</figure>
+
+<style>
+  figure {
+    max-width: 31rem;
+  }
+
+  figcaption {
+    margin-top: 1rem;
+    text-wrap: pretty;
+  }
+
+  figcaption > span {
+    color: var(--soft);
+  }
+
+  /* The drawing and its machine code stay together on paper. What is said about them may stand on the next sheet. */
+  @media print {
+    figure {
+      break-inside: auto;
+    }
+
+    svg {
+      break-after: avoid;
+    }
+
+    figcaption {
+      break-inside: avoid;
+    }
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: var(--code);
+    font-stretch: 75%;
+    font-variant-ligatures: none;
+  }
+
+  text {
+    fill: var(--ink);
+  }
+
+  .signature {
+    fill: var(--soft);
+    font-size: 11px;
+  }
+
+  .letter {
+    font-size: 41.6px;
+    font-weight: 400;
+    text-anchor: middle;
+  }
+
+  .operation > rect {
+    fill: var(--copper-dark);
+  }
+
+  .operation > path {
+    stroke: var(--copper);
+    stroke-width: 3;
+  }
+
+  /* A contrast theme has no ground of another color for it. */
+  @media (forced-colors: active) {
+    .operation > rect {
+      stroke: var(--copper);
+    }
+  }
+
+  .operation > text {
+    fill: var(--copper-light);
+    font-size: 17px;
+    font-weight: 500;
+    text-anchor: middle;
+  }
+
+  path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+
+  .variable-1 {
+    --line: var(--variable-1);
+  }
+
+  .variable-2 {
+    --line: var(--variable-2);
+  }
+
+  .variable-3 {
+    --line: var(--variable-3);
+  }
+
+  .variable-4 {
+    --line: var(--variable-4);
+  }
+
+  path[class*="variable"] {
+    stroke: var(--line);
+  }
+
+  text[class*="variable"] {
+    fill: var(--line);
+  }
+</style>

@@ -1,0 +1,185 @@
+---
+import Code from "../components/Code.astro";
+import Contents from "../components/Contents.astro";
+import ForRustc from "../components/ForRustc.astro";
+import Pointed from "../components/Pointed.astro";
+import Program from "../components/Program.astro";
+import Tasks from "../components/Tasks.astro";
+import Until from "../components/Until.astro";
+import { command, head, lacking, listed, newest, of, published, speed } from "../data/data.ts";
+import Page from "../layouts/Page.astro";
+import { SOURCE } from "../places.ts";
+import { capital, linked, list, withCode } from "../words.ts";
+
+const [runs, wrong, refused] = [of("runs"), of("wrong"), of("refused")];
+/** The points that other pages lead to, by how they begin. */
+const PLACES = new Map([["borrow checking", "borrows"], ["<code>-g</code>", "debug-info"]]);
+const place = (point: string) => PLACES.entries().find(([begins]) => point.startsWith(begins))?.[1];
+const lists = [
+  { id: "works", title: "What a program can use", points: listed("What works"), programs: runs, sign: "plus" },
+  { id: "not-yet", title: "What’s still missing", points: listed("What does not work yet"), programs: refused, sign: "minus" },
+  { id: "silent", title: "What Ori doesn’t tell you", points: listed("And there are things that Ori doesn't tell you"), programs: [], sign: "minus" },
+].map(({ programs, points, ...list }) => ({
+  ...list,
+  points: linked(points, programs.flatMap(({ named, name }) => (named ? [[named, name] as const] : []))),
+}));
+const groups = [
+  { id: "runs", title: "These compile and run", programs: runs },
+  { id: "wrong", title: "These contain an error, and Ori reports it", programs: wrong },
+  { id: "refused", title: "These need something that Ori doesn’t support yet", programs: refused },
+] as const;
+
+/** The parts of this page, by which somebody can point to them. */
+const parts = [...lists, ...groups].map(({ id, title }) => ({ id, title }));
+
+/** What came of all the tasks that programs were looked for. */
+const { tasks, unwritten, small } = speed;
+const solved = small.programs.length;
+const incomparable = tasks - solved - published - unwritten;
+const tried = [
+  { many: solved, says: "have a program that we wrote for Ori", kind: "runs", to: `${SOURCE}/benchmarks/own` },
+  { many: published, says: "others have a published solution that rustc compiles unchanged and Ori can’t compile yet", kind: "refused", to: "#not-yet" },
+  { many: incomparable, says: "have only solutions that can’t be compared: most need other crates or are only part of a program", kind: "other" },
+  { many: unwritten, says: "have no published solution in Rust", kind: "none" },
+] as const;
+---
+
+<Page
+  title="What works in Ori"
+  description="Small Rust programs that Ori compiles today, and others that it can’t compile yet, each with its output or the error message."
+>
+  <section class="band head">
+    <Pointed
+      lines={[
+        { text: "What works,", words: ["works"] },
+        { text: "and what doesn’t yet", words: ["doesn’t"] },
+      ]}
+    >
+      <p slot="works">
+        We wrote programs for {solved} of the {tasks} tasks on <a href="https://rosettacode.org">Rosetta Code</a> whose names start with A to E, using only what
+        Ori supports. Each prints the same output whether Ori or rustc compiled it.{" "}
+        <Until version="0.15.0">Ori compiles none of the solutions that others have published there yet.</Until>
+      </p>
+      <Fragment slot="doesn’t">
+        <p>
+          Even a plain <code>fn main</code> needs the standard library. Many of the published programs also
+          use <Fragment set:html={withCode(list(lacking.slice(1)))} />.
+        </p>
+      </Fragment>
+    </Pointed>
+    <div class="tasks"><Tasks title={`The ${tasks} tasks on Rosetta Code whose names start with A to E. A gold square is a task that we wrote a program for.`} groups={[...tried]} /></div>
+    <Contents parts={parts} />
+  </section>
+
+  {
+    lists.map(({ id, title, points, sign }, nth) => (
+      <section class="band list" id={id}>
+        <h2>{title}</h2>
+        {id === "silent" && (
+          <p>If a language feature is missing, Ori stops with an error that points at the code that needs it. These things cause no error:</p>
+        )}
+        <ul class={`signs ${sign}`}>
+          {points.map((point) => (
+            <li id={place(point)} set:html={capital(point)} />
+          ))}
+        </ul>
+        {nth === lists.length - 1 && <p><a href={`/changelog/#v${newest.id.replaceAll(".", "-")}`}>More in the changelog</a></p>}
+      </section>
+    ))
+  }
+
+  {
+    groups.map(({ id, title, programs }) => (
+      <section class="band" id={id}>
+        <h2>{title}</h2>
+        {id === "runs" && (
+          <div class="how rows">
+            <div class="flow">
+              <p>
+                All results are from Ori {newest.id}. Every program begins with these lines, left out below:
+              </p>
+              <Code text={head.trim()} />
+            </div>
+            <div class="flow">
+              <p>
+                Put them and one program into <code>program.rs</code>. With <a href="/try/">Ori installed</a>,
+                these commands compile and run the program, and print its exit code:
+              </p>
+              <Code is="commands" text={`${command} program.rs\n./program\necho $?`} />
+              <ForRustc />
+            </div>
+          </div>
+        )}
+        <div class:list={["programs", id, { rows: id === "wrong" }]}>
+          {programs.map((program, nth) => (
+            <Program of={program} isOpen={nth === 0} />
+          ))}
+        </div>
+      </section>
+    ))
+  }
+</Page>
+
+<style>
+  .tasks {
+    margin-top: 2.5rem;
+  }
+
+  .list > * + ul,
+  .list > ul + p {
+    margin-top: 1.5rem;
+  }
+
+  .list > h2 + ul {
+    margin-top: 0;
+  }
+
+  /* The points of a list run on in a second column where there is room for one. */
+  .list ul {
+    columns: 2 26rem;
+    column-gap: var(--gap);
+  }
+
+  .list li {
+    padding-bottom: 0.75rem;
+    line-height: 1.45;
+    break-inside: avoid;
+  }
+
+  /* A link to one point shows the title of its list as well, and which of them it means. */
+  .list li[id] {
+    scroll-margin-top: 60vh;
+  }
+
+  .list li:target {
+    color: var(--sage-light);
+  }
+
+  .how {
+    --apart: 2rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    column-gap: var(--gap);
+  }
+
+  .how + .programs {
+    margin-top: 3rem;
+  }
+
+  /* They are of different heights, so they stand in columns, each one right below the last. */
+  .runs {
+    columns: 2 26rem;
+    column-gap: var(--gap);
+  }
+
+  .wrong {
+    --apart: 2.75rem;
+  }
+
+  /* Columns are moved to the next sheet as a whole, as a grid is, and there is room for only one of them. */
+  @media print {
+    .runs,
+    .list ul {
+      columns: auto;
+    }
+  }
+</style>
