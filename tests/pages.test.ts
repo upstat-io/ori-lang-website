@@ -675,7 +675,7 @@ test("a long page begins with a list of its parts, and each of them has an addre
     expect(listed, address).toEqual(parts);
   }
   const links = await site.on("/", (page) => page.locator("main a[href^='/speed/']").evaluateAll((all) => all.map((one) => `${one.textContent.replace(/\s+/g, " ")}: ${one.getAttribute("href")}`)));
-  expect(new Set(links)).toEqual(new Set(["All figures: /speed/#figures", "how they were measured: /speed/#method", "shortcut for operators on plain numbers: /speed/#saved"]));
+  expect(new Set(links)).toEqual(new Set(["All figures: /speed/#figures", "how they were measured: /speed/#method", "shortcut for operators on plain numbers: /speed/#saved", "Cranelift results: /speed/#development"]));
 });
 
 test("a link to a program that is folded opens it, and paper shows whatever is folded", async () => {

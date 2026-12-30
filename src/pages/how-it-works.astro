@@ -11,6 +11,9 @@ import { command, decisions, newest, paper, picture, speed } from "../data/data.
 import { Meaning } from "../graph/graph.ts";
 import Page from "../layouts/Page.astro";
 import { SOURCE } from "../places.ts";
+import development from "../data/development.json" with { type: "json" };
+
+const { navigation } = development;
 
 const variables = (name: string) => new Meaning(picture(name).graph).variables;
 const fibonacci = picture("fibonacci");
@@ -40,6 +43,7 @@ const PARTS = [
   { id: "reading", title: "How to read a graph" },
   { id: "function", title: "One function from start to finish" },
   { id: "columns", title: "The graph is stored in columns" },
+  { id: "assistant", title: "One graph for code and questions" },
   { id: "rustc", title: "What comes from rustc" },
   { id: "stay", title: "A compiler that keeps running" },
   { id: "why", title: "Why it is built this way" },
@@ -100,8 +104,7 @@ const PARTS = [
       <div class="flow">
         <h3>It shows what depends on what</h3>
         <p>
-          An operation needs the values on the lines that lead to it, and nothing else. The two multiplications don’t depend on each other. So
-          the graph doesn’t say which comes first, and Ori can choose.
+          Neither multiplication uses the other’s result. Ori can do them in either order.
         </p>
       </div>
       <div class="shown">
@@ -112,8 +115,7 @@ const PARTS = [
       <div class="flow">
         <h3>An <code>if</code> contains both of its branches</h3>
         <p>
-          It is one box, with a region inside for each branch. The line that ends at <code>if</code> decides which of them runs. Only one value
-          comes out, so you can see where the branches split and where they join again.
+          It is one box, with a region inside for each branch. The input chooses which branch supplies the result.
         </p>
       </div>
       <div class="shown">
@@ -124,8 +126,7 @@ const PARTS = [
       <div class="flow">
         <h3>Side effects stay in order</h3>
         <p>
-          Printing is a side effect, so it has to happen in the right order. The dashed line, called the state edge, enforces that order. Every operation with a
-          side effect takes it as an input and passes it on. That line alone says that <code>h</code> comes before <code>i</code>.
+          Printing has side effects. The dashed line, called the state edge, orders the calls so <code>h</code> prints before <code>i</code>.
         </p>
       </div>
       <div class="shown">
@@ -136,9 +137,8 @@ const PARTS = [
       <div class="flow">
         <h3>A loop is a box, too</h3>
         <p>
-          The region inside it is the loop’s body. The values that leave it are fed back in at its start for the next iteration, as long as the
-          value on the line back to <code>loop</code> is true. The box called <code>stop</code> aborts the program. In Rust, <code>a % b</code>{" "}
-          panics if <code>b</code> is zero, so that check is part of the graph, too.
+          While the condition is true, the results feed the next iteration. In Rust, <code>a % b</code> panics when
+          <code>b</code> is zero. The graph includes that check and the <code>stop</code> that aborts the program.
         </p>
       </div>
       <Code text={picture("gcd").source} variables={variables("gcd")} />
@@ -206,12 +206,10 @@ const PARTS = [
     <div class="stored rows">
       <div class="flow">
         <p>
-          Every node has a number, and every property is an array with one entry for each number. This is the function <code>combine</code> from
-          above. Its parameters are the values 0 to 3, and 4 is the state, which orders all side effects.
+          A node number indexes each column. In <code>combine</code>, values 0 to 3 are parameters. Value 4 orders side effects.
         </p>
         <p>
-          A pass that only needs the operations reads only that column. Nodes refer to each other by number, not by pointer. With <code>-C save-temps</code>, Ori writes the
-          arrays to a file just as they are in memory, so nothing has to parse it. The graphs on this page come from such files.
+          Each pass reads only the columns it needs. With <code>-C save-temps</code>, Ori writes these arrays directly to disk.
         </p>
       </div>
       <table>
@@ -234,6 +232,24 @@ const PARTS = [
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section class="band flow" id="assistant">
+    <h2>One graph for code and questions</h2>
+    <p>
+      In development, Ori can save the checked graph, the graph used to generate machine code and the exact source.
+      A code assistant can follow a call back to its line and see whether it survived compilation.
+    </p>
+    <Code text={'fn main() {\n    let mut sum = 0;\n    for i in 1..=10 {\n        sum += i;\n    }\n    println!("{sum}");\n}'} />
+    <p>
+      The development compiler runs this program. It prints <code>55</code>. Replaying the graph gives the same bytes and identifies the operation that printed each one.
+      Replay stops at a fixed limit and refuses external input.
+    </p>
+    <p>
+      Typed navigation records cover {navigation.modules} compiler modules, including code Ori can’t compile. They show possible callers.
+      A warm local reader using the Model Context Protocol (MCP) took a median of {navigation.median.toFixed(2)} ms per question across {navigation.rounds} rounds of
+      {navigation.queries} varied declaration queries, excluding network and model time.
+    </p>
   </section>
 
   <section class="band flow" id="rustc">

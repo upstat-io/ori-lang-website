@@ -10,19 +10,26 @@ import State from "../components/State.astro";
 import Until from "../components/Until.astro";
 import { inDebug, inRelease, type Pair, pair, withoutBorrows } from "../data/against.ts";
 import { MODES, NAMES, OURS, RELEASE, THEIRS } from "../data/builds.ts";
-import { aims, type Build, empty, type Figure, lasting, shared, speed, told } from "../data/data.ts";
+import { aims, type Build, empty, type Figure, lasting, median, shared, speed, told } from "../data/data.ts";
 import { GRAPH, ofLarge, ofSmall, partsOfLarge, partsOfSmall, share } from "../data/gains.ts";
+import development from "../data/development.json" with { type: "json" };
 import Page from "../layouts/Page.astro";
 import { SOURCE } from "../places.ts";
 import { capital, count, day, digits, part, ratio, time, times, withCode } from "../words.ts";
 
+// The development runs have independent controls and are separate from the release data.
+const { stable, nightlyBuilds: nightly, retained } = development;
+const ms = (sample: readonly number[]) => count(Math.round(median(sample)));
+const factor = (run: typeof nightly.clean) => (median(run.cranelift) / median(run.ori)).toFixed(2);
+
 /** The parts of this page, by which somebody can point to them. */
 const PARTS = [
+  { id: "development", title: "In development" },
   { id: "small", title: "Every small program" },
   { id: "large", title: "A large program" },
   { id: "saved", title: "Where the time is saved" },
   { id: "caveats", title: "Caveats" },
-  { id: "not-compared", title: "What wasn’t compared" },
+  { id: "not-compared", title: "What the release comparison leaves out" },
   { id: "figures", title: "All figures" },
   { id: "method", title: "How it was measured" },
 ] as const;
@@ -126,12 +133,42 @@ const threads = large.threads;
     <Contents parts={PARTS} />
   </section>
 
+  <section class="band flow" id="development">
+    <h2>{TITLES.development}</h2>
+    <p>
+      On {day(development.date)}, we timed Ori’s unreleased columnar front end on a {development.cpu}, including linking and both
+      <a href="/how-it-works/#assistant">Ori graphs</a>.
+    </p>
+    <dl class="facts">
+      <div>
+        <dt>Stable rustc</dt>
+        <dd>In debug mode, clean builds took {ms(stable.clean.ori)} ms with Ori and {ms(stable.clean.rustc)} ms with rustc.
+          After one edit, {ms(stable.edit.ori)} and {ms(stable.edit.rustc)} ms.
+          Ori lost one edit pair at {count(Math.round(Math.max(...stable.edit.ori)))} ms.</dd>
+      </div>
+      <div>
+        <dt>Same nightly, two backends</dt>
+        <dd>In debug mode, Ori took {ms(nightly.clean.ori)} ms clean and {ms(nightly.edit.ori)} ms edited.
+          Cranelift took {ms(nightly.clean.cranelift)} and {ms(nightly.edit.cranelift)} ms
+          ({factor(nightly.clean)}× and {factor(nightly.edit)}× as long).
+          LLVM took {ms(nightly.clean.llvm)} and {ms(nightly.edit.llvm)} ms.</dd>
+      </div>
+      <div>
+        <dt>Keeping Ori open</dt>
+        <dd>Across ten edits, reusing machine code cut the median from {ms(retained.fresh)} to {ms(retained.project)} ms.
+          The first graph answer arrived {ms(retained.answer)} ms after requesting the build.</dd>
+      </div>
+    </dl>
+    <p>
+      The {count(development.lines)} generated lines repeat functions. Times are medians of six builds per case after warmup, or ten for the last comparison.
+      Each rustc kept its own cache for edits. Ori skips borrow checking. These results don’t predict Cargo build times.
+    </p>
+  </section>
+
   <section class="band" id="small">
     <h2>{TITLES.small}</h2>
     <p class="under">
-      Each line is one program. It starts at the build time with Ori and ends at the longer one with rustc, both in debug mode. The scale is
-      logarithmic, so a longer line means a larger factor. The separate dots are rustc in release mode, where it also optimizes the
-      code. <Until version="0.2.0">Ori can’t do that yet.</Until>
+      Each line joins debug build times for Ori and rustc on a logarithmic scale. Separate dots show optimized rustc builds.
     </p>
     <Small />
     <dl class="facts later">
@@ -144,10 +181,10 @@ const threads = large.threads;
         </dd>
       </div>
       <div>
-        <dt>The minimum cost of a build</dt>
+        <dt>Minimum build time</dt>
         <dd>
           One of the programs does nothing. In debug mode, building its {count(empty.lines)} lines takes {time(empty.figures[clean]![OURS])} with
-          Ori and {time(empty.figures[clean]![THEIRS])} with rustc. So most of a small build goes into what every build needs.
+          Ori and {time(empty.figures[clean]![THEIRS])} with rustc.
         </dd>
       </div>
     </dl>
@@ -166,8 +203,7 @@ const threads = large.threads;
       <div>
         <dt>What it is</dt>
         <dd>
-          A script repeated the small programs, with different constants in each copy, until there were {count(large.lines)} lines. At run
-          time, the large program calls only the first copy of each, and skips those that are slow or that exit the process.
+          A script repeated the small programs with different constants. Only the first copies run, skipping slow programs and those that exit.
         </dd>
       </div>
       {
@@ -196,9 +232,7 @@ const threads = large.threads;
         <h3>A small program builds {gained(ofSmall)} faster</h3>
         <Savings parts={partsOfSmall} />
         <p class="soft small">
-          Ori writes the executable itself, while rustc runs a linker. “Everything else” includes starting the compiler, which saves {time(starting)}.
-          Ori checks programs this small on one thread, so the savings in type checking probably come from the shortcut described below. All of
-          these times are medians, so they add up only roughly.
+          Startup saves {time(starting)}. Ori checks programs this small on one thread, so the savings in type checking probably come from the shortcut described below.
         </p>
       </div>
       <div>
@@ -314,15 +348,14 @@ const threads = large.threads;
       <div>
         <dt>rustc with Cranelift</dt>
         <dd>
-          We haven’t measured this yet, but will add it to the benchmarks. Cranelift is a second code generator for rustc, available on nightly
-          and made for fast debug builds. It would probably narrow the gap in code generation, which accounts for {byGraph[1]} of the
-          time saved on a small program and {byGraph[0]} on the large one.
+          Cranelift is a second code generator for rustc, available on nightly for fast debug builds.
+          We <a href="#development">measured it separately</a> against the development build.
         </dd>
       </div>
       <div>
         <dt>rustc’s parallel front end</dt>
         <dd>
-          We will add this to the benchmarks, too. On nightly, with <code>-Z unstable-options</code> and{" "}
+          On nightly, with <code>-Z unstable-options</code> and{" "}
           <code>--jobs-frontend</code>, rustc checks types on several threads, as Ori does. That would probably narrow the gap in type checking, which
           accounts for {share(partsOfLarge, "type checking")} of the time saved on the large program.
         </dd>
@@ -401,8 +434,7 @@ const threads = large.threads;
       <div>
         <dt>Rounds</dt>
         <dd>
-          Each program was built with each compiler in turn, and the result was run, in {small.rounds} rounds for the small programs
-          and {large.rounds} for the large one. We used each program’s median.
+          We alternated compilers, ran every program and took medians over {small.rounds} small and {large.rounds} large builds.
         </dd>
       </div>
       <div id="steps">
@@ -425,9 +457,8 @@ const threads = large.threads;
       <div>
         <dt>Spread</dt>
         <dd>
-          In debug mode, the fastest and the slowest clean build of a typical small program were {apart(small, OURS)} apart with Ori
-          and {apart(small, THEIRS)} with rustc. For the large program, the spread was {apart(large, OURS)} and {apart(large, THEIRS)}. While the benchmarks
-          ran, other processes used {digits(100 * machine.busy)}% of the CPU.
+          Clean debug builds varied by {apart(small, OURS)} for Ori and {apart(small, THEIRS)} for rustc on a typical small program.
+          The large program varied by {apart(large, OURS)} and {apart(large, THEIRS)} respectively. Other processes used {digits(100 * machine.busy)}% of the CPU.
         </dd>
       </div>
       <div id="plain-build">

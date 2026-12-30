@@ -106,8 +106,8 @@ interface Aim {
     <h2>{TITLES.libraries}</h2>
     <p>
       <Until version="0.15.0">
-        Something as common as a <code>for</code> loop has to wait for this, because the loop calls an iterator, and iterators are part
-        of <code>core</code>.
+        General <code>for</code> loops need iterators from <code>core</code>. <a href="/examples/#development">Development builds</a>
+        handle some integer ranges directly.
       </Until>
     </p>
     <div class="stage"><Line stops={stages[2]} /></div>
@@ -119,7 +119,7 @@ interface Aim {
       <div class="flow">
         <h3>The first goal</h3>
         <p><Until version="0.14.0">The goal is that <Fragment set:html={withCode(aims.first.replace(/^By /, "by "))} /></Until></p>
-        <p>This is where Ori is today, in debug mode:</p>
+        <p>Ori {newest.id} in debug mode</p>
         <table>
           <thead>
             <tr><td></td><th scope="col">Ori</th><th scope="col">rustc</th></tr>
@@ -143,7 +143,7 @@ interface Aim {
           A clean build spends most of its time in the front end, which comes from rustc and will be <a href="#front-end">replaced step by step</a>.
         </p>
         <p>
-          After a small change, Ori still builds everything again, while rustc reuses most of its last build.
+          Here Ori rebuilds everything. rustc reuses its cache. <a href="/speed/#development">New measurements</a> include Cranelift.
         </p>
         {
           aims.so_far && (
@@ -194,8 +194,8 @@ interface Aim {
     <h2>{TITLES["front-end"]}</h2>
     <div class="flow">
       <p>
-        Using the front end of rustc {speed.rustc} was the quickest way to get started. <Until version="0.2.0">None of it has been replaced
-        yet.</Until> Ori will replace each part once its own version accepts the same programs, finds the same errors, and is faster.
+        Ori {newest.id} uses rustc’s front end. An experimental replacement already builds <a href="/how-it-works/#assistant">graphs</a>
+        for a subset of Rust. Ori will replace each part once its own version accepts the same programs, finds the same errors, and is faster.
       </p>
       <p>The planned steps:</p>
     </div>

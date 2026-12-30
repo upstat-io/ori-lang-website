@@ -75,6 +75,8 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
 
   <section class="band">
     <h2>What works today</h2>
+    <p class="more"><strong>In development, beyond the download</strong> · <a href="/examples/#development">Rust programs with <code>fn main()</code></a> ·
+      <a href="/how-it-works/#assistant">Graph queries</a> · <a href="/speed/#development">Cranelift results</a></p>
     <div class="works rows">
       {
         lists.map(({ title, versions }) => (
@@ -107,12 +109,12 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
     </div>
     <p class="soft own">
       Ori also compiles <a href={`${SOURCE}/benchmarks/own`}>programs that we wrote</a> for {small.programs.length} of the {speed.tasks} tasks whose names start
-      with A to E on <a href="https://rosettacode.org">Rosetta Code</a>, a collection of tasks solved in many languages. <Until version="0.15.0">It compiles none of the solutions that others have published there yet.</Until>
+      with A to E on <a href="https://rosettacode.org">Rosetta Code</a>, a collection of tasks solved in many languages. <Until version="0.15.0">The released compiler couldn’t build any of the published solutions unchanged.</Until>
     </p>
   </section>
 
   <section class="band">
-    <h2>How long a build takes</h2>
+    <h2>Build times for Ori {newest.id}</h2>
     <div class="measured rows">
       <Builds title={`A small program (median of ${small.programs.length})`} figure={small.figures[clean]!} />
       <Builds title={`A program with ${count(large.lines)} lines`} figure={large.figures[clean]!} processor={large.figures["compile.clean.processor"]!} />
@@ -139,7 +141,7 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
       <div>
         <dt>The programs were written for Ori</dt>
         <dd>
-          They use only what Ori can compile. The large one repeats them, with different constants in each copy.
+          They use only what Ori can compile. The large program repeats them.
         </dd>
       </div>
       <div>
@@ -158,7 +160,7 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
     <h2>A shorter path to machine code</h2>
     <p>
       Ori uses rustc’s own front end up to and including type checking, and replaces what comes after it with a single graph. HIR, THIR and MIR are
-      rustc’s own forms of a program on the way from source to LLVM. Unlike Cranelift, Ori isn’t a backend
+      rustc’s own forms of a program. Unlike Cranelift, Ori isn’t a backend
       for rustc. When rustc builds the large program in debug mode, {before(large)} of the time goes into work that no backend
       could make any faster. <a href="/how-it-works/#why">Why Ori is a compiler of its own</a>
     </p>
@@ -174,7 +176,7 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
   <section class="band">
     <h2>What comes next</h2>
     <Line stops={plans.slice(0, 5)} isShort />
-    <p class="more"><a href="/roadmap/">Every version up to 1.0.0</a></p>
+    <p class="more"><a href="/roadmap/">Full roadmap</a></p>
   </section>
 
   <section class="band">
@@ -183,8 +185,7 @@ const install = "curl -fsSL https://ori-lang.com/install.sh | sh";
       <Code is="commands" text={`rustup toolchain install ${speed.rustc} --profile minimal\n${install}`} />
       <div class="flow">
         <p>
-          This needs <span class="whole">x86-64</span> Linux. The first command installs the libraries of Rust {speed.rustc}, and the second puts
-          one file into <code>~/.local/bin</code>.
+          The first command installs the libraries of Rust {speed.rustc}, and the second puts one file into <code>~/.local/bin</code>.
         </p>
         <p><a href="/try/">Compile your first program</a></p>
       </div>

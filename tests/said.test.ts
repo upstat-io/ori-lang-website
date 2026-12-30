@@ -136,8 +136,8 @@ test("why 400 times? Because that is how far we want to get, and nothing else. E
   expect(part("/roadmap/")).toMatch(/400 times as fast as rustc\.\s*<a href="#speed"/);
 });
 
-test("what of rustc’s front end is gone already? Nothing, and every step lies ahead", () => {
-  expect(said("/roadmap/", "front-end")).toContain("None of it has been replaced yet. Ori will replace each part once its own version accepts the same programs, finds the same errors, and is faster.");
+test("the download uses rustc’s front end and the experimental replacement covers a subset", () => {
+  expect(said("/roadmap/", "front-end")).toContain(`Ori ${newest.id} uses rustc’s front end. An experimental replacement already builds graphs for a subset of Rust. Ori will replace each part once its own version accepts the same programs, finds the same errors, and is faster.`);
   const steps = [...part("/roadmap/", "front-end").matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map(([, step]) => read(step!));
   expect(steps.length).toBeGreaterThan(3);
   expect(steps.filter((step) => !/^[^.]* will /.test(step))).toEqual([]);
@@ -193,7 +193,7 @@ test("whatever names a document of the project leads to it", () => {
 test("why does the standard library come so late? There is a reason, and a price, also for whoever does without std", () => {
   expect(said("/roadmap/")).toMatch(/Then the features that Ori exists for ?These features are the reason why Ori is being built: [^.]+\. None of them needs the standard library, so they come first\. ?The price is that until 0\.15\.0, Ori is only useful for programs that use none of Rust’s libraries\./);
   expect(said("/roadmap/")).toContain("Even core is missing until then, so ordinary no_std crates won’t build either.");
-  expect(said("/roadmap/")).toMatch(/a for loop has to wait for this, because the loop calls an iterator, and iterators are part of core\./);
+  expect(said("/roadmap/")).toContain("General for loops need iterators from core. Development builds handle some integer ranges directly.");
   expect(said("/try/")).toContain("Ordinary no_std crates won’t build any sooner, because even core is missing until 0.15.0.");
   for (const says of [brings("0.3.0"), said("/try/")]) expect(says).toMatch(/projects that use no other crate, not even `?core/);
   expect(brings("0.15.0")).toMatch(/^The standard library\. `core`, `alloc` and `std`/);
@@ -433,9 +433,10 @@ test("how much of what people write compiles? The drawing shows all tasks that w
   const shares = [solved, published, incomparable, unwritten];
   const [head = ""] = part("/examples/").split("</section>");
   expect(read(head)).toContain(`We wrote programs for ${solved} of the ${tasks} tasks on Rosetta Code whose names start with A to E, using only what Ori supports.`);
-  // Whoever looks for their own programs finds out that nobody else's compiles, on both pages.
-  expect(read(head)).toContain("Ori compiles none of the solutions that others have published there yet.");
-  expect(said("/")).toContain("It compiles none of the solutions that others have published there yet.");
+  // Release results and the development coverage probe count different things.
+  expect(read(head)).toContain(`Ori ${newest.id} couldn’t build any published solution unchanged.`);
+  expect(read(head)).toContain("A new front end linked five of 441 unchanged Rust files.");
+  expect(said("/")).toContain("The released compiler couldn’t build any of the published solutions unchanged.");
   expect(said("/")).toContain(`programs that we wrote for ${solved} of the ${tasks} tasks whose names start with A to E on Rosetta Code, a collection of tasks solved in many languages.`);
   expect(said("/")).toContain("They use only what Ori can compile.");
   expect([...head.matchAll(/<strong[^>]*>(?:(?!<\/strong>).)*?(\d+)\s*<\/strong>/gs)].map(([, many]) => Number(many))).toEqual(shares);
@@ -448,8 +449,7 @@ test("how much of what people write compiles? The drawing shows all tasks that w
   }
   // Only what somebody has published and rustc compiles is something that Ori cannot do. What rustc alone refuses as well says nothing about Ori.
   expect(read(head)).toContain(`${published} others have a published solution that rustc compiles unchanged and Ori can’t compile yet ${incomparable} have only solutions that can’t be compared: most need other crates or are only part of a program ${unwritten} have no published solution in Rust`);
-  // Not all that is published there has a `fn main`, so nobody says that of all of it, but whatever has one cannot be compiled yet.
-  expect(read(head)).toContain("Even a plain fn main needs the standard library.");
+  expect(read(head)).toContain(`Ori ${newest.id} lacks fn main.`);
   // The run counts what Ori has named, which is not all that a program uses, so the page gives no numbers for the rest.
   expect(read(head)).toMatch(/Many of the published programs also use println!, for loops, references and vec!\./);
   expect(read(head)).not.toMatch(/need most often|\(\d+/);
@@ -484,10 +484,17 @@ test("what is missing without an error? There is a list of it, and wherever an e
   expect(more).toEqual([]);
 });
 
-test("what about Cranelift and the parallel front end? Neither was measured, both would help rustc, and the page says where", () => {
+test("Cranelift measurements belong to the development build, separate from the release figures", () => {
   const says = said("/speed/", "not-compared");
-  expect(says).toMatch(/rustc with Cranelift ?We haven’t measured this yet, but will add it to the benchmarks\. .* It would probably narrow the gap in code generation, which accounts for \d+% of the time saved on a small program and \d+% on the large one\./);
-  expect(says).toMatch(/rustc’s parallel front end ?We will add this to the benchmarks, too\. .* That would probably narrow the gap in type checking, which accounts for \d+% of the time saved on the large program\./);
+  expect(says).toContain("We measured it separately against the development build.");
+  const development = said("/speed/", "development");
+  expect(development).toContain("unreleased columnar front end");
+  expect(development).toContain("36.54× and 11.71× as long");
+  expect(development).toContain("Ori lost one edit pair");
+  expect(development).toContain("These results don’t predict Cargo build times.");
+  expect(said("/how-it-works/", "assistant")).toContain("Typed navigation records cover 71 compiler modules");
+  expect(said("/how-it-works/", "assistant")).toContain("2.53 ms per question");
+  expect(says).toMatch(/rustc’s parallel front end .* That would probably narrow the gap in type checking, which accounts for \d+% of the time saved on the large program\./);
   const saved = said("/speed/", "saved");
   for (const share of says.match(/\d+%/g)!) expect(saved).toContain(share);
   // Whoever wants to try either of them has to know that it takes a nightly rustc, and which options.

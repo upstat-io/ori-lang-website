@@ -21,7 +21,7 @@ if (!slower) throw new Error("the notes don’t say how much slower the plain bu
 <Page title="Try Ori" description="How to install Ori on Linux, compile a first Rust program with it, and what to expect when you give it one of your own.">
   <section class="band head">
     <Pointed lines={[{ text: "Try Ori", words: [] }]}>
-      <p class="lead">Two commands install Ori, and a third one compiles your first program.</p>
+      <p class="lead">Install Ori {newest.id} and compile your first program.</p>
     </Pointed>
     <dl class="facts">
       <div>
@@ -120,12 +120,11 @@ if (!slower) throw new Error("the notes don’t say how much slower the plain bu
       <Code text={letters.source.trim()} />
       <div class="flow">
         <p>
-          <Until version="0.15.0">There is no <code>println!</code> yet.</Until> But a program can call functions from the C library. This one prints
-          one letter at a time: <code>{letters.outcome === "runs" && letters.prints.trim()}</code>
+          <Until version="0.15.0"><code>println!</code> is <a href="/examples/#development">in development</a>.</Until>
+          This example uses the C library to print <code>{letters.outcome === "runs" && letters.prints.trim()}</code> one letter at a time.
         </p>
         <p>
-          <code>safe</code> marks <code>putchar</code> as safe to call, so the calls need no <code>unsafe</code> block. All of this is ordinary
-          Rust. Ori adds nothing to the language.
+          Declaring <code>putchar</code> as <code>safe</code> lets ordinary Rust call it without an <code>unsafe</code> block.
         </p>
       </div>
     </div>

@@ -58,16 +58,22 @@ const tried = [
       <p slot="works">
         We wrote programs for {solved} of the {tasks} tasks on <a href="https://rosettacode.org">Rosetta Code</a> whose names start with A to E, using only what
         Ori supports. Each prints the same output whether Ori or rustc compiled it.{" "}
-        <Until version="0.15.0">Ori compiles none of the solutions that others have published there yet.</Until>
+        <Until version="0.15.0">Ori {newest.id} couldn’t build any published solution unchanged.</Until>
       </p>
       <Fragment slot="doesn’t">
         <p>
-          Even a plain <code>fn main</code> needs the standard library. Many of the published programs also
+          Ori {newest.id} lacks <code>fn main</code>. Many of the published programs also
           use <Fragment set:html={withCode(list(lacking.slice(1)))} />.
         </p>
       </Fragment>
     </Pointed>
     <div class="tasks"><Tasks title={`The ${tasks} tasks on Rosetta Code whose names start with A to E. A gold square is a task that we wrote a program for.`} groups={[...tried]} /></div>
+    <div class="flow" id="development">
+      <p>
+        <strong>In development.</strong> A new front end linked five of 441 unchanged Rust files.
+        <a href="/how-it-works/#assistant">Graph replay</a> admitted four more, including Ackermann’s function.
+      </p>
+    </div>
     <Contents parts={parts} />
   </section>
 
@@ -96,13 +102,13 @@ const tried = [
           <div class="how rows">
             <div class="flow">
               <p>
-                All results are from Ori {newest.id}. Every program begins with these lines, left out below:
+                Ori {newest.id} examples share this preamble:
               </p>
               <Code text={head.trim()} />
             </div>
             <div class="flow">
               <p>
-                Put them and one program into <code>program.rs</code>. With <a href="/try/">Ori installed</a>,
+                Save it with one example as <code>program.rs</code>. With <a href="/try/">Ori installed</a>,
                 these commands compile and run the program, and print its exit code:
               </p>
               <Code is="commands" text={`${command} program.rs\n./program\necho $?`} />
